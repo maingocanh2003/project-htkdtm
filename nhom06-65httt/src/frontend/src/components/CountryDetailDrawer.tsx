@@ -9,11 +9,10 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AVAILABLE_YEARS,
-  COMPETITOR_SHARES,
+  CategoryMeta,
+  CompetitorShare,
   CountrySummaryRow,
-  PRODUCT_CATEGORIES,
-  TRADE_FACTS,
+  TradeFactRecord,
   formatTons,
   formatUsdMillions,
 } from '../data/marketOverviewData';
@@ -21,22 +20,40 @@ import { CountryFlag } from './CountryFlag';
 
 interface CountryDetailDrawerProps {
   row: CountrySummaryRow | null;
+  availableYears: number[];
+  categories: CategoryMeta[];
+  tradeFacts: TradeFactRecord[];
+  competitorShares: CompetitorShare[];
   onClose: () => void;
 }
 
-export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, onClose }) => {
+export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({
+  row,
+  availableYears,
+  categories,
+  tradeFacts,
+  competitorShares,
+  onClose,
+}) => {
   if (!row) return null;
 
-  const yearlyTrend = AVAILABLE_YEARS.map((year) => {
-    const val = TRADE_FACTS.filter(
-      (r) => r.countryCode === row.country.code && r.year === year
-    ).reduce((s, r) => s + r.importValueUsdM, 0);
+  const years =
+    availableYears.length > 0
+      ? availableYears
+      : Array.from(new Set(tradeFacts.map((r) => r.year))).sort((a, b) => a - b);
+
+  const yearlyTrend = years.map((year) => {
+    const val = tradeFacts
+      .filter((r) => r.countryCode === row.country.code && r.year === year)
+      .reduce((s, r) => s + r.importValueUsdM, 0);
     return { year, val: Number(val.toFixed(1)) };
   });
 
   const maxYearVal = Math.max(...yearlyTrend.map((y) => y.val), 1);
   const competitors =
-    COMPETITOR_SHARES.find((c) => c.countryCode === row.country.code)?.origins ?? [];
+    competitorShares.find((c) => c.countryCode === row.country.code)?.origins ?? [];
+  const minYear = years[0] ?? 2019;
+  const maxYear = years[years.length - 1] ?? 2023;
 
   return (
     <div
@@ -84,8 +101,12 @@ export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, o
               <span className="text-[11px] font-semibold text-slate-500 uppercase">
                 Tăng trưởng & Thị phần VN
               </span>
-              <p className="mt-1 font-display text-xl font-bold text-emerald-700">
-                +{row.yoyGrowthPct}% YoY
+              <p
+                className={`mt-1 font-display text-xl font-bold ${
+                  row.yoyGrowthPct >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                {row.yoyGrowthPct >= 0 ? `+${row.yoyGrowthPct}%` : `${row.yoyGrowthPct}%`} YoY
               </p>
               <span className="text-xs text-slate-600">
                 Thị phần VN: <strong className="text-indigo-700">{row.avgVnSharePct}%</strong>
@@ -96,7 +117,7 @@ export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, o
           <div className="rounded-xl border border-[#E2E8F0] p-4">
             <div className="mb-3 flex items-center gap-2 text-xs font-bold text-slate-800">
               <TrendingUp className="h-4 w-4 text-indigo-600" />
-              Quy mô nhập khẩu 2021 – 2025 (Triệu USD)
+              Quy mô nhập khẩu {minYear} – {maxYear} (Triệu USD)
             </div>
             <div className="grid grid-cols-5 items-end gap-2.5 pt-4 tabular-nums">
               {yearlyTrend.map((item) => {
@@ -125,7 +146,7 @@ export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, o
               Cơ cấu theo nhóm sản phẩm gốm sứ
             </div>
             <div className="space-y-2.5 tabular-nums">
-              {PRODUCT_CATEGORIES.map((cat) => {
+              {categories.map((cat) => {
                 const val = row.categoryBreakdown[cat.id];
                 const pct = row.importValueUsdM > 0 ? (val / row.importValueUsdM) * 100 : 0;
                 return (
@@ -152,7 +173,7 @@ export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, o
             <div className="flex items-start gap-2.5">
               <Palette className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
               <div>
-                <p className="font-semibold text-slate-900">Thị hiếu & Màu sắc ưa chuộng</p>
+                <p className="font-semibold text-slate-900">Thị hiếu & Màu sắc ưa chuộng (CSDL)</p>
                 <p className="mt-0.5 text-slate-600">
                   Phong cách: {row.country.preferredStyle}. Màu sắc: {row.country.preferredColors}.
                 </p>
@@ -168,7 +189,7 @@ export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, o
             <div className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <div>
-                <p className="font-semibold text-slate-900">Lợi thế cạnh tranh gốm sứ Việt Nam</p>
+                <p className="font-semibold text-slate-900">Thống kê từ CSDL PostgreSQL</p>
                 <p className="mt-0.5 text-slate-600">{row.country.vnAdvantage}.</p>
               </div>
             </div>
