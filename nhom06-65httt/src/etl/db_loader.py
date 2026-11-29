@@ -331,6 +331,24 @@ def load_postgres_database(
                 )
                 counts[table_name] = len(rows)
 
+            aspects_csv = integrated_dir / "review_aspects.csv"
+            if aspects_csv.exists():
+                aspect_cols = ("aspect_id", "review_id", "aspect_category", "aspect_sentiment", "extracted_phrase")
+                aspect_types = ("int", "int", "str", "str", "str")
+                aspect_rows = _read_typed_rows(aspects_csv, aspect_cols, aspect_types)
+                if aspect_rows:
+                    execute_values(
+                        cur,
+                        "INSERT INTO review_aspects (aspect_id, review_id, aspect_category, aspect_sentiment, extracted_phrase) VALUES %s",
+                        aspect_rows,
+                        page_size=1000,
+                    )
+                    cur.execute(
+                        "SELECT setval(pg_get_serial_sequence('review_aspects', 'aspect_id'), "
+                        "(SELECT COALESCE(MAX(aspect_id), 1) FROM review_aspects))"
+                    )
+                counts["review_aspects"] = len(aspect_rows)
+
             # Populate Star Schema Dimensions & Fact
             cur.execute(
                 """
@@ -438,9 +456,75 @@ def load_postgres_database(
                             ELSE 4
                         END
                     );
+
+                INSERT INTO dim_time (full_date, year, quarter, month, week_of_year, period_label)
+                SELECT DISTINCT
+                    COALESCE(pr.review_date, CURRENT_DATE),
+                    EXTRACT(YEAR FROM COALESCE(pr.review_date, CURRENT_DATE))::INT,
+                    EXTRACT(QUARTER FROM COALESCE(pr.review_date, CURRENT_DATE))::INT,
+                    EXTRACT(MONTH FROM COALESCE(pr.review_date, CURRENT_DATE))::INT,
+                    EXTRACT(WEEK FROM COALESCE(pr.review_date, CURRENT_DATE))::INT,
+                    TO_CHAR(COALESCE(pr.review_date, CURRENT_DATE), 'IYYY-"W"IW')
+                FROM product_reviews pr
+                ON CONFLICT (full_date) DO NOTHING;
+
+                INSERT INTO dim_sentiment_aspect (
+                    platform_source, sentiment_label, aspect_category, aspect_sentiment, is_verified_purchase
+                )
+                SELECT DISTINCT
+                    mp.platform_source,
+                    pr.sentiment_label,
+                    ra.aspect_category,
+                    ra.aspect_sentiment,
+                    COALESCE(c.verified_purchase, TRUE)
+                FROM review_aspects ra
+                JOIN product_reviews pr ON pr.review_id = ra.review_id
+                JOIN market_products mp ON mp.market_product_id = pr.market_product_id
+                LEFT JOIN customers c ON c.customer_id = pr.customer_id
+                WHERE pr.sentiment_label IS NOT NULL
+                ON CONFLICT (platform_source, sentiment_label, aspect_category, aspect_sentiment, is_verified_purchase)
+                DO NOTHING;
+
+                INSERT INTO fact_customer_review (
+                    time_key, market_key, product_key, aspect_key,
+                    rating_stars, sentiment_score, market_price_usd,
+                    review_count, positive_review_flag, negative_review_flag
+                )
+                SELECT
+                    dt.time_key,
+                    dm.market_key,
+                    dp.product_key,
+                    dsa.aspect_key,
+                    pr.rating_stars,
+                    pr.sentiment_score,
+                    mp.price_usd,
+                    1 AS review_count,
+                    CASE WHEN ra.aspect_sentiment = 'Positive' THEN 1 ELSE 0 END,
+                    CASE WHEN ra.aspect_sentiment = 'Negative' THEN 1 ELSE 0 END
+                FROM review_aspects ra
+                JOIN product_reviews pr ON pr.review_id = ra.review_id
+                JOIN market_products mp ON mp.market_product_id = pr.market_product_id
+                LEFT JOIN customers c ON c.customer_id = pr.customer_id
+                JOIN dim_time dt ON dt.full_date = COALESCE(pr.review_date, CURRENT_DATE)
+                JOIN dim_market dm ON dm.source_country_id = mp.target_country_id AND dm.state_region_code = 'ALL'
+                JOIN dim_product dp ON dp.source_product_id = mp.market_product_id AND dp.product_origin = 'International'
+                JOIN dim_sentiment_aspect dsa
+                  ON dsa.platform_source = mp.platform_source
+                 AND dsa.sentiment_label = pr.sentiment_label
+                 AND dsa.aspect_category = ra.aspect_category
+                 AND dsa.aspect_sentiment = ra.aspect_sentiment
+                 AND dsa.is_verified_purchase = COALESCE(c.verified_purchase, TRUE);
                 """
             )
-            for olap_table in ("dim_time", "dim_market", "dim_product", "dim_supplier", "fact_market_demand"):
+            for olap_table in (
+                "dim_time",
+                "dim_market",
+                "dim_product",
+                "dim_supplier",
+                "dim_sentiment_aspect",
+                "fact_market_demand",
+                "fact_customer_review",
+            ):
                 cur.execute(f"SELECT COUNT(*) FROM {olap_table}")
                 counts[olap_table] = int(cur.fetchone()[0])
 
