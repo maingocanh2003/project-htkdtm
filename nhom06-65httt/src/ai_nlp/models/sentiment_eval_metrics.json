@@ -1,7 +1,7 @@
 {
-  "selected_model": "LogisticRegression",
-  "train_samples": 480,
-  "test_samples": 120,
+  "selected_model": "CalibratedLinearSVC",
+  "train_samples": 948,
+  "test_samples": 238,
   "classes": [
     "Negative",
     "Neutral",
@@ -9,40 +9,40 @@
   ],
   "cv_model_comparison": {
     "LogisticRegression": {
-      "cv_macro_f1_mean": 1.0,
-      "cv_macro_f1_std": 0.0
+      "cv_macro_f1_mean": 0.9614,
+      "cv_macro_f1_std": 0.0095
     },
     "CalibratedLinearSVC": {
-      "cv_macro_f1_mean": 1.0,
-      "cv_macro_f1_std": 0.0
+      "cv_macro_f1_mean": 0.9637,
+      "cv_macro_f1_std": 0.0128
     },
     "ComplementNB": {
-      "cv_macro_f1_mean": 0.9874,
-      "cv_macro_f1_std": 0.0119
+      "cv_macro_f1_mean": 0.8493,
+      "cv_macro_f1_std": 0.0114
     }
   },
   "test_metrics": {
-    "accuracy": 1.0,
-    "macro_f1": 1.0,
-    "weighted_f1": 1.0,
+    "accuracy": 0.979,
+    "macro_f1": 0.9793,
+    "weighted_f1": 0.979,
     "per_class": {
       "Positive": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1_score": 1.0,
-        "support": 66
+        "precision": 0.9783,
+        "recall": 0.989,
+        "f1_score": 0.9836,
+        "support": 91
       },
       "Neutral": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1_score": 1.0,
-        "support": 24
+        "precision": 0.9808,
+        "recall": 0.9808,
+        "f1_score": 0.9808,
+        "support": 52
       },
       "Negative": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1_score": 1.0,
-        "support": 30
+        "precision": 0.9787,
+        "recall": 0.9684,
+        "f1_score": 0.9735,
+        "support": 95
       }
     },
     "confusion_matrix_labels": [
@@ -52,35 +52,35 @@
     ],
     "confusion_matrix": [
       [
-        66,
+        90,
         0,
-        0
+        1
       ],
       [
         0,
-        24,
-        0
+        51,
+        1
       ],
       [
-        0,
-        0,
-        30
+        2,
+        1,
+        92
       ]
     ],
-    "classification_report_text": "              precision    recall  f1-score   support\n\n    Positive     1.0000    1.0000    1.0000        66\n     Neutral     1.0000    1.0000    1.0000        24\n    Negative     1.0000    1.0000    1.0000        30\n\n    accuracy                         1.0000       120\n   macro avg     1.0000    1.0000    1.0000       120\nweighted avg     1.0000    1.0000    1.0000       120\n"
+    "classification_report_text": "              precision    recall  f1-score   support\n\n    Positive     0.9783    0.9890    0.9836        91\n     Neutral     0.9808    0.9808    0.9808        52\n    Negative     0.9787    0.9684    0.9735        95\n\n    accuracy                         0.9790       238\n   macro avg     0.9793    0.9794    0.9793       238\nweighted avg     0.9790    0.9790    0.9790       238\n"
   },
   "rating_vs_sentiment_check": {
     "Negative": {
-      "count": 30,
-      "mean": 1.63
+      "count": 94,
+      "mean": 1.54
     },
     "Neutral": {
-      "count": 24,
-      "mean": 3.0
+      "count": 52,
+      "mean": 2.98
     },
     "Positive": {
-      "count": 66,
-      "mean": 4.64
+      "count": 92,
+      "mean": 4.42
     }
   }
 }

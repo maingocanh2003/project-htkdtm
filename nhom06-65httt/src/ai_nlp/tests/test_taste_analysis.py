@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from src.ai_nlp.db_connector import load_sample_dataset
+from src.ai_nlp.db_connector import load_integrated_dataset
 from src.ai_nlp.taste_analysis import (
     analyze_attribute_preferences,
     analyze_functional_features,
@@ -12,7 +12,7 @@ from src.ai_nlp.taste_analysis import (
 
 
 def test_attribute_preferences_covers_all_5_groups_and_price():
-    ds = load_sample_dataset()
+    ds = load_integrated_dataset()
     attr = analyze_attribute_preferences(ds.market_products, ds.countries, ds.product_categories)
     assert set(attr["attribute_group"].unique()) == {
         "category",
@@ -27,9 +27,10 @@ def test_attribute_preferences_covers_all_5_groups_and_price():
 
 
 def test_country_taste_profiles_and_features():
-    ds = load_sample_dataset()
+    ds = load_integrated_dataset()
     profiles = build_country_taste_profiles(ds.market_products, ds.countries, ds.product_categories)
-    assert len(profiles) == 5
+    assert len(profiles) >= 1
+    assert int(profiles["sample_products"].sum()) == len(ds.market_products)
     assert {"top_category", "top_colors", "top_material", "top_style", "dishwasher_safe_pct"}.issubset(
         profiles.columns
     )

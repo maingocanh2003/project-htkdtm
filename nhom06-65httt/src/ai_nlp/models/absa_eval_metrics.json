@@ -1,45 +1,45 @@
 {
-  "evaluated_reviews": 120,
+  "evaluated_reviews": 238,
   "aspect_category_detection": {
-    "precision": 0.9275,
-    "recall": 0.989,
-    "f1_score": 0.9572
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0
   },
   "joint_aspect_sentiment": {
-    "precision": 0.9275,
-    "recall": 0.989,
-    "f1_score": 0.9572
+    "precision": 0.9864,
+    "recall": 0.9864,
+    "f1_score": 0.9864
   },
   "per_aspect_category": {
     "Glaze Durability": {
-      "precision": 0.8542,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1_score": 0.9213,
-      "support": 41
+      "f1_score": 1.0,
+      "support": 55
     },
     "Packaging": {
       "precision": 1.0,
       "recall": 1.0,
       "f1_score": 1.0,
-      "support": 35
+      "support": 51
     },
     "Design & Color": {
-      "precision": 0.8966,
-      "recall": 0.9286,
-      "f1_score": 0.9123,
-      "support": 28
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "support": 159
     },
     "Heat/Dishwasher": {
-      "precision": 0.9512,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1_score": 0.975,
-      "support": 39
+      "f1_score": 1.0,
+      "support": 40
     },
     "Price/Value": {
-      "precision": 0.95,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1_score": 0.9744,
-      "support": 38
+      "f1_score": 1.0,
+      "support": 63
     }
   }
 }

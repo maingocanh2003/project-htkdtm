@@ -19,7 +19,12 @@ from .dashboard_exporter import (
     build_sentiment_summary,
     export_analysis_outputs,
 )
-from .db_connector import AnalysisDataset, PostgresConnector, load_sample_dataset
+from .db_connector import (
+    AnalysisDataset,
+    PostgresConnector,
+    load_integrated_dataset,
+    save_integrated_predictions,
+)
 from .market_analysis import (
     compare_key_markets,
     compute_country_yearly_metrics,
@@ -40,12 +45,12 @@ from .trend_analysis import (
 
 
 def run_full_analysis(
-    source: str = "sample",
+    source: str = "integrated",
     save_db: bool = False,
     output_dir: Path | None = None,
     model_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Thuc thi tron ven FR-2.1 den FR-2.5 va xuat ket qua cho Dashboard BI."""
+    """Thuc thi tron ven FR-2.1 den FR-2.5 tren du lieu thuc te va xuat ket qua cho CSDL & Dashboard BI."""
     ensure_directories()
     target_out = output_dir or OUTPUTS_DIR
     target_model = model_dir or MODELS_DIR
@@ -54,10 +59,10 @@ def run_full_analysis(
     if source == "db":
         connector = PostgresConnector()
         dataset: AnalysisDataset = connector.load_analysis_dataset()
-    elif source == "sample":
-        dataset = load_sample_dataset()
+    elif source in ("integrated", "sample"):
+        dataset = load_integrated_dataset()
     else:
-        raise ValueError(f"Nguon du lieu khong hop le: {source}. Chon 'sample' hoac 'db'.")
+        raise ValueError(f"Nguon du lieu khong hop le: {source}. Chon 'db' hoac 'integrated'.")
 
     # 1. FR-2.1: Phan tich quy mo va tiem nang thi truong
     yearly_metrics = compute_country_yearly_metrics(dataset.trade_statistics, dataset.countries)
@@ -96,25 +101,10 @@ def run_full_analysis(
 
     # 4. FR-2.4: Mo hinh AI/NLP phan loai cam xuc danh gia khach hang
     sentiment_model = CeramicSentimentModel(random_state=42)
-    sentiment_eval: dict[str, Any] = {}
-    if "true_sentiment" in dataset.product_reviews.columns and dataset.product_reviews[
-        "true_sentiment"
-    ].notna().any():
-        sentiment_eval = sentiment_model.train_and_evaluate(
-            dataset.product_reviews, label_col="true_sentiment", test_size=0.2
-        )
-        sentiment_model.save(target_model)
-    else:
-        model_file = target_model / "sentiment_pipeline.joblib"
-        if not model_file.exists():
-            # Fallback huan luyen tu bo benchmark chuan neu DB chua co nhan ground truth
-            bench = load_sample_dataset()
-            sentiment_eval = sentiment_model.train_and_evaluate(
-                bench.product_reviews, label_col="true_sentiment", test_size=0.2
-            )
-            sentiment_model.save(target_model)
-        else:
-            sentiment_model = CeramicSentimentModel.load(model_file)
+    sentiment_eval = sentiment_model.train_and_evaluate(
+        dataset.product_reviews, label_col="true_sentiment", test_size=0.2
+    )
+    sentiment_model.save(target_model)
 
     predicted_reviews = sentiment_model.predict(dataset.product_reviews)
     sentiment_summary = build_sentiment_summary(
@@ -126,18 +116,14 @@ def run_full_analysis(
 
     # 5. FR-2.5: Trich xuat khia canh khen/che (ABSA)
     aspects_df = extract_aspects_batch(predicted_reviews)
-    absa_eval: dict[str, Any] = {}
-    if "true_aspects" in dataset.product_reviews.columns and dataset.product_reviews[
-        "true_aspects"
-    ].notna().any():
-        absa_eval = evaluate_aspect_extraction(
-            dataset.product_reviews,
-            aspects_df,
-            test_review_ids=sentiment_model.test_review_ids or None,
-        )
-        (target_model / "absa_eval_metrics.json").write_text(
-            json.dumps(absa_eval, indent=2, ensure_ascii=False), encoding="utf-8"
-        )
+    absa_eval = evaluate_aspect_extraction(
+        dataset.product_reviews,
+        aspects_df,
+        test_review_ids=sentiment_model.test_review_ids or None,
+    )
+    (target_model / "absa_eval_metrics.json").write_text(
+        json.dumps(absa_eval, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
     aspect_market_summary = summarize_aspects_for_market(
         aspects_df,
@@ -148,8 +134,11 @@ def run_full_analysis(
     )
     quality_notes = build_quality_packaging_notes(aspect_market_summary)
 
-    # 6. Ghi ket qua AI/NLP xuong PostgreSQL neu duoc bat
+    # 6. Dong bo ket qua AI/NLP vao data/integrated/ va ghi xuong PostgreSQL neu duoc bat
     db_sync_stats: dict[str, int] = {}
+    if output_dir is None:
+        db_sync_stats.update(save_integrated_predictions(predicted_reviews, aspects_df))
+
     if save_db:
         if connector is None:
             connector = PostgresConnector()
@@ -213,13 +202,13 @@ def run_full_analysis(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Chay phan he Phan tich thi truong, thi hieu va AI/NLP (Nguyen The Nguyen)."
+        description="Chay phan he Phan tich thi truong, thi hieu va AI/NLP tren du lieu thuc te."
     )
     parser.add_argument(
         "--source",
-        choices=["sample", "db"],
-        default="sample",
-        help="Nguon du lieu dau vao: 'sample' (benchmark offline) hoac 'db' (PostgreSQL ceramic_bi_db).",
+        choices=["db", "integrated", "sample"],
+        default="integrated",
+        help="Nguon du lieu dau vao: 'db' (PostgreSQL ceramic_bi_db) hoac 'integrated' (data/integrated).",
     )
     parser.add_argument(
         "--save-db",

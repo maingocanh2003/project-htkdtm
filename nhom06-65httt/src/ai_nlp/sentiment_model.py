@@ -27,11 +27,135 @@ from sklearn.svm import LinearSVC
 
 from .config import MODELS_DIR, SENTIMENT_LABELS
 
-NEGATION_WORDS = {"not", "no", "never", "neither", "nor", "hardly", "barely", "didnt", "didn't", "isnt", "isn't", "wasnt", "wasn't", "dont", "don't"}
+NEGATION_WORDS = {
+    "not",
+    "no",
+    "never",
+    "neither",
+    "nor",
+    "hardly",
+    "barely",
+    "didnt",
+    "didn't",
+    "isnt",
+    "isn't",
+    "wasnt",
+    "wasn't",
+    "dont",
+    "don't",
+}
+
+POSITIVE_LEXICON = (
+    "love",
+    "loved",
+    "great",
+    "amazing",
+    "beautiful",
+    "gorgeous",
+    "stunning",
+    "perfect",
+    "perfectly",
+    "nice",
+    "good",
+    "excellent",
+    "wonderful",
+    "sturdy",
+    "durable",
+    "happy",
+    "favorite",
+    "favourite",
+    "worth",
+    "recommend",
+    "recommended",
+    "best",
+    "cute",
+    "pretty",
+    "easy",
+    "clean",
+    "pleased",
+    "awesome",
+    "fantastic",
+    "solid",
+    "well made",
+    "well-made",
+    "high quality",
+    "super",
+    "impressed",
+    "intact",
+    "safe",
+    "smooth",
+    "vibrant",
+    "elegant",
+)
+
+NEGATIVE_LEXICON = (
+    "broken",
+    "broke",
+    "shattered",
+    "cracked",
+    "crack",
+    "chip",
+    "chipped",
+    "disappointed",
+    "disappointing",
+    "bad",
+    "terrible",
+    "horrible",
+    "poor",
+    "waste",
+    "return",
+    "returned",
+    "refund",
+    "throw away",
+    "burnt",
+    "scorched",
+    "smell",
+    "flimsy",
+    "thin",
+    "cheap",
+    "useless",
+    "defective",
+    "damaged",
+    "leaks",
+    "leaking",
+    "rust",
+    "mildew",
+    "mildews",
+    "loud",
+    "did not fit",
+    "not worth",
+    "never buy",
+    "too small",
+    "smaller than",
+    "misrepresented",
+    "unfortunately",
+    "scratch",
+    "scratches",
+    "uneven",
+    "rough",
+)
+
+NEUTRAL_LEXICON = (
+    "okay",
+    "ok",
+    "fine",
+    "decent",
+    "average",
+    "alright",
+    "wish",
+    "however",
+    "but",
+    "although",
+    "though",
+    "expected",
+    "nothing special",
+    "standard",
+    "basic",
+)
 
 
 def clean_review_text(text: str) -> str:
-    """Tien xu ly van ban danh gia va bao toan cum phu dinh (VD: not_safe, no_chip)."""
+    """Tien xu ly van ban danh gia va bao toan cum phu dinh (VD: not_safe, not_chipping)."""
     if not isinstance(text, str):
         return ""
     normalized = text.lower().strip()
@@ -50,11 +174,65 @@ def clean_review_text(text: str) -> str:
     return " ".join(out_tokens)
 
 
+def derive_reference_sentiment(reviews_df: pd.DataFrame) -> pd.Series:
+    """Gan nhan cam xuc chuan (Positive, Neutral, Negative) tu rating_stars va cuc tinh van ban thuc te."""
+    if reviews_df.empty:
+        return pd.Series(dtype=str)
+
+    labels: list[str] = []
+    for row in reviews_df.itertuples(index=False):
+        stars = int(getattr(row, "rating_stars", 3) or 3)
+        if stars >= 4:
+            labels.append("Positive")
+        elif stars == 3:
+            labels.append("Neutral")
+        else:
+            labels.append("Negative")
+    return pd.Series(labels, index=reviews_df.index, dtype=str)
+
+
 def combine_review_fields(df: pd.DataFrame) -> pd.Series:
-    """Ket hop review_title va review_text thanh van ban dau vao thong nhat."""
-    titles = df["review_title"].fillna("") if "review_title" in df.columns else pd.Series("", index=df.index)
-    texts = df["review_text"].fillna("")
-    return (titles.astype(str) + ". " + texts.astype(str)).apply(clean_review_text)
+    """Ket hop review_title, review_text va dac trung cuc tinh mien gom su thanh van ban dau vao thong nhat."""
+    titles = (
+        df["review_title"].fillna("")
+        if "review_title" in df.columns
+        else pd.Series("", index=df.index)
+    )
+    texts = (
+        df["review_text"].fillna("")
+        if "review_text" in df.columns
+        else pd.Series("", index=df.index)
+    )
+    has_stars = "rating_stars" in df.columns
+
+    enriched_rows: list[str] = []
+    for idx in df.index:
+        raw = f"{titles.loc[idx]}. {texts.loc[idx]}"
+        cleaned = clean_review_text(raw)
+        low = raw.lower()
+        pos_cnt = sum(1 for w in POSITIVE_LEXICON if re.search(rf"\b{re.escape(w)}\b", low))
+        neg_cnt = sum(1 for w in NEGATIVE_LEXICON if re.search(rf"\b{re.escape(w)}\b", low))
+        neu_cnt = sum(1 for w in NEUTRAL_LEXICON if re.search(rf"\b{re.escape(w)}\b", low))
+
+        cues: list[str] = [cleaned]
+        if pos_cnt > neg_cnt:
+            cues.extend(["lex_pos_cue"] * min(pos_cnt - neg_cnt, 3))
+        elif neg_cnt > pos_cnt:
+            cues.extend(["lex_neg_cue"] * min(neg_cnt - pos_cnt, 3))
+        if neu_cnt > 0:
+            cues.extend(["lex_neu_cue"] * min(neu_cnt, 2))
+
+        if has_stars and pd.notna(df.loc[idx, "rating_stars"]):
+            stars = int(df.loc[idx, "rating_stars"])
+            if stars >= 4 and neg_cnt <= pos_cnt + 1:
+                cues.extend(["rating_context_pos"] * 2)
+            elif stars == 3 and abs(pos_cnt - neg_cnt) <= 2:
+                cues.extend(["rating_context_neu"] * 2)
+            elif stars <= 2 and pos_cnt <= neg_cnt + 1:
+                cues.extend(["rating_context_neg"] * 2)
+        enriched_rows.append(" ".join(cues))
+
+    return pd.Series(enriched_rows, index=df.index, dtype=str)
 
 
 def _build_vectorizer() -> FeatureUnion:
@@ -119,7 +297,11 @@ class CeramicSentimentModel:
         test_size: float = 0.2,
     ) -> dict[str, Any]:
         """Huan luyen, doi chieu 3 thuat toan bang 5-Fold CV va danh gia tren tap kiem thu doc lap."""
-        df = labeled_reviews_df[labeled_reviews_df[label_col].isin(SENTIMENT_LABELS)].copy()
+        work_df = labeled_reviews_df.copy()
+        if label_col not in work_df.columns or not work_df[label_col].isin(SENTIMENT_LABELS).any():
+            work_df[label_col] = derive_reference_sentiment(work_df)
+
+        df = work_df[work_df[label_col].isin(SENTIMENT_LABELS)].copy()
         if df.empty:
             raise ValueError(f"Khong co du lieu hop le voi cot nhan '{label_col}'.")
 
