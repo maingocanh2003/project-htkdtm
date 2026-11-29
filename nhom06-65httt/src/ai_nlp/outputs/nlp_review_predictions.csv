@@ -72,7 +72,7 @@ review_id,market_product_id,rating_stars,review_title,review_date,sentiment_labe
 71,1291,2,I liked that this makes feeding more fun for my dog but the,2024-04-23,Negative,0.9786
 72,1292,2,I thought the entry said this bowl was 5 inches in diameter.,2024-04-24,Negative,0.9969
 73,1293,3,It's good for home steaming!!I wish the bowl was deeper so I,2024-04-24,Neutral,0.9968
-74,1,2,This works if the temperature outside is not much lower than,2024-04-25,Negative,0.9849
+74,1159,2,This works if the temperature outside is not much lower than,2024-04-25,Negative,0.9849
 75,1294,3,Cat still scatters food outside of bowl area. Big bowls but,2024-04-25,Neutral,0.9971
 76,1295,3,"Beautiful set, had to return because it came shipped to me w",2024-04-26,Neutral,0.971
 77,1296,4,It works every bit as advertised... I just wish It came with,2024-04-26,Positive,0.9932
@@ -681,7 +681,7 @@ review_id,market_product_id,rating_stars,review_title,review_date,sentiment_labe
 680,1291,4,The dish is working as hoped for. Making the dog slow her ea,2023-07-16,Positive,0.9941
 681,1292,3,"cute, too large for butter almost looked like Tupperware siz",2023-07-17,Neutral,0.9866
 682,1293,3,They are OK if you are looking for a shallow dish. In my opi,2023-07-17,Neutral,0.9917
-683,1,2,Missing the dish and lid. takes a long time to be shipped.,2023-07-18,Negative,0.9909
+683,177,2,Missing the dish and lid. takes a long time to be shipped.,2023-07-18,Negative,0.9909
 684,1294,1,The large dish storage did not come with a way to un zip it.,2023-07-18,Negative,0.9905
 685,1295,3,This item is a quality countertop convection oven and seems,2023-07-19,Neutral,0.9845
 686,1296,4,"I really like this set and manufacturer, I own 6 of their pi",2023-07-19,Positive,0.9883
