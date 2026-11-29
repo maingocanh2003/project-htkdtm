@@ -73,7 +73,7 @@ class DatabaseConfig:
             port=int(os.getenv("DB_PORT", "5432")),
             dbname=os.getenv("DB_NAME", "ceramic_bi_db"),
             user=os.getenv("DB_USER", "postgres"),
-            password=os.getenv("DB_PASSWORD", "postgres"),
+            password=os.getenv("DB_PASSWORD", "20032005"),
             schema=os.getenv("DB_SCHEMA", "public"),
         )
 
