@@ -14,8 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import {
-  COUNTRIES,
-  PRODUCT_CATEGORIES,
+  CategoryMeta,
+  CountryMeta,
   ProductCategoryId,
 } from '../data/marketOverviewData';
 import { DomesticSupplier, SupplierProduct } from '../data/suppliersData';
@@ -23,6 +23,8 @@ import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
 
 interface SuppliersProductsDashboardProps {
+  countries: CountryMeta[];
+  categories: CategoryMeta[];
   suppliers: DomesticSupplier[];
   products: SupplierProduct[];
   onAddProduct: (product: SupplierProduct) => void;
@@ -32,6 +34,8 @@ interface SuppliersProductsDashboardProps {
 }
 
 export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProps> = ({
+  countries,
+  categories,
   suppliers,
   products,
   onAddProduct,
@@ -51,15 +55,15 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
     sku: '',
     name: '',
     categoryId: 'decor' as Exclude<ProductCategoryId, 'all'>,
-    supplierId: suppliers[0]?.id ?? '',
-    color: 'Trắng ngà / Men mờ',
-    shape: 'Tròn cổ điển',
-    material: 'Stoneware',
-    style: 'Tối giản',
+    supplierId: suppliers[0]?.id ?? '1',
+    color: 'White',
+    shape: 'Round',
+    material: 'Sứ cao cấp',
+    style: 'Modern',
     importCostUsd: 8.5,
     exportRefPriceUsd: 19.5,
-    moqUnits: 400,
-    leadTimeDays: 18,
+    moqUnits: 300,
+    leadTimeDays: 14,
     maxOrderUnitsMonth: 8000,
     targetFitScore: 90,
     notes: '',
@@ -105,7 +109,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
       count > 0
         ? Math.round(
             filteredProducts.reduce(
-              (s, p) => s + (p.marketFitByCountry[targetCountry] ?? 75),
+              (s, p) => s + (p.marketFitByCountry[targetCountry] ?? 0),
               0
             ) / count
           )
@@ -121,7 +125,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
     };
   }, [filteredProducts, targetCountry]);
 
-  const targetCountryMeta = COUNTRIES.find((c) => c.code === targetCountry);
+  const targetCountryMeta = countries.find((c) => c.code === targetCountry);
   const topProduct = filteredProducts[0];
   const topProductSupplier = topProduct
     ? suppliers.find((s) => s.id === topProduct.supplierId)
@@ -133,15 +137,15 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
       sku: `KS-NEW-${String(products.length + 1).padStart(2, '0')}`,
       name: '',
       categoryId: 'decor',
-      supplierId: suppliers[0]?.id ?? '',
-      color: 'Trắng ngà / Men mờ',
-      shape: 'Tròn cổ điển',
-      material: 'Stoneware',
-      style: 'Tối giản',
+      supplierId: suppliers[0]?.id ?? '1',
+      color: 'White',
+      shape: 'Round',
+      material: 'Sứ cao cấp',
+      style: 'Modern',
       importCostUsd: 8.5,
       exportRefPriceUsd: 19.5,
-      moqUnits: 400,
-      leadTimeDays: 18,
+      moqUnits: 300,
+      leadTimeDays: 14,
       maxOrderUnitsMonth: 8000,
       targetFitScore: 90,
       notes: '',
@@ -165,7 +169,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
       moqUnits: product.moqUnits,
       leadTimeDays: product.leadTimeDays,
       maxOrderUnitsMonth: product.maxOrderUnitsMonth,
-      targetFitScore: product.marketFitByCountry[targetCountry] ?? 82,
+      targetFitScore: product.marketFitByCountry[targetCountry] ?? 85,
       notes: product.notes,
     });
     setModalOpen(true);
@@ -177,17 +181,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
 
     const fitMap: Record<string, number> = editingProduct
       ? { ...editingProduct.marketFitByCountry, [targetCountry]: formState.targetFitScore }
-      : {
-          US: 84,
-          JP: 82,
-          DE: 83,
-          FR: 81,
-          GB: 80,
-          KR: 85,
-          AU: 82,
-          CA: 81,
-          [targetCountry]: formState.targetFitScore,
-        };
+      : { [targetCountry]: formState.targetFitScore };
 
     const payload: SupplierProduct = {
       id: editingProduct?.id ?? `sp-${Date.now()}`,
@@ -239,7 +233,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                 onChange={(e) => setTargetCountry(e.target.value)}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
-                {COUNTRIES.map((c) => (
+                {countries.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name}
                   </option>
@@ -256,7 +250,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
                 <option value="all">Tất cả nhóm SP</option>
-                {PRODUCT_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.shortName}
                   </option>
@@ -275,7 +269,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                 <option value="all">Tất cả nhà cung cấp ({suppliers.length})</option>
                 {suppliers.map((sup) => (
                   <option key={sup.id} value={sup.id}>
-                    {sup.village} ({sup.province})
+                    {sup.name} ({sup.province})
                   </option>
                 ))}
               </select>
@@ -288,7 +282,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
             className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition hover:bg-indigo-700"
           >
             <Plus className="h-3.5 w-3.5" />
-            Thêm sản phẩm
+            Thêm sản phẩm (CSDL)
           </button>
         </div>
       </section>
@@ -296,9 +290,9 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
       {/* Row 1: 4 KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          title="Danh mục sản phẩm đạt chuẩn"
+          title="Danh mục sản phẩm từ CSDL"
           value={`${kpis.count} mẫu`}
-          subtitle={`Thuộc ${kpis.supplierCount} cơ sở sản xuất trong nước`}
+          subtitle={`Thuộc ${kpis.supplierCount} cơ sở sản xuất trong PostgreSQL`}
           icon={<Package className="h-4.5 w-4.5" />}
         />
 
@@ -322,7 +316,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
           subtitle={
             <span className="inline-flex items-center gap-1.5">
               <CountryFlag code={targetCountry} size={14} />
-              <span>Đối chiếu thị hiếu tại {targetCountryMeta?.name}</span>
+              <span>Đối chiếu thị hiếu tại {targetCountryMeta?.name ?? targetCountry}</span>
             </span>
           }
           icon={<Sparkles className="h-4.5 w-4.5" />}
@@ -335,16 +329,16 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
           <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:items-center">
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
               <Sparkles className="h-3 w-3" />
-              Key Insight
+              Key Insight (PostgreSQL)
             </span>
             <p className="tabular-nums">
               Tại thị trường{' '}
               <strong className="inline-flex items-center gap-1 text-slate-900">
                 <CountryFlag code={targetCountry} size={13} />
-                {targetCountryMeta?.name}
+                {targetCountryMeta?.name ?? targetCountry}
               </strong>
               , mẫu <strong className="text-slate-900">{topProduct.name}</strong> từ{' '}
-              <strong className="text-indigo-700">{topProductSupplier?.village}</strong> đạt điểm phù hợp cao nhất (
+              <strong className="text-indigo-700">{topProductSupplier?.name}</strong> đạt điểm phù hợp cao nhất (
               <strong>{topProduct.marketFitByCountry[targetCountry] ?? 0}/100</strong>) với giá nhập{' '}
               <strong>${topProduct.importCostUsd.toFixed(2)}/SP</strong>.
             </p>
@@ -365,15 +359,15 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-              Năng lực Cung ứng & Độ tin cậy Nhà sản xuất Việt Nam
+              Năng lực Cung ứng & Độ tin cậy Nhà sản xuất Việt Nam (`suppliers`)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              So sánh công suất tháng, thời gian giao hàng (Lead Time) và chứng nhận xuất khẩu
+              Dữ liệu trực tiếp từ bảng `suppliers` trong PostgreSQL (`ceramic_bi_db`)
             </p>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
           {suppliers.map((sup) => {
             const capPct = Math.round((sup.monthlyCapacityUnits / maxSupCapacity) * 100);
             const active = selectedSupplierId === sup.id;
@@ -439,10 +433,10 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-              Quản lý Danh mục Sản phẩm & Giá nhập Nhà cung cấp ({filteredProducts.length})
+              Quản lý Danh mục Sản phẩm & Giá nhập (`supplier_products` — {filteredProducts.length})
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              Thêm, chỉnh sửa thông số sản phẩm hoặc đối chiếu mức độ phù hợp với thị trường {targetCountryMeta?.name}
+              Thêm, chỉnh sửa hoặc xóa sản phẩm đồng bộ trực tiếp với PostgreSQL (`ceramic_bi_db`)
             </p>
           </div>
           <div className="relative">
@@ -469,7 +463,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                 <th className="px-3 py-2.5 text-right">Biên LN</th>
                 <th className="px-3 py-2.5 text-right">Công suất / MOQ</th>
                 <th className="px-3 py-2.5 text-right">Lead time</th>
-                <th className="px-3 py-2.5">Phù hợp ({targetCountryMeta?.name})</th>
+                <th className="px-3 py-2.5">Phù hợp ({targetCountryMeta?.name ?? targetCountry})</th>
                 <th className="px-3 py-2.5 text-right">Thao tác</th>
               </tr>
             </thead>
@@ -478,7 +472,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                 const sup = suppliers.find((s) => s.id === p.supplierId);
                 const marginPct =
                   ((p.exportRefPriceUsd - p.importCostUsd) / p.exportRefPriceUsd) * 100;
-                const fit = p.marketFitByCountry[targetCountry] ?? 78;
+                const fit = p.marketFitByCountry[targetCountry] ?? 0;
 
                 return (
                   <tr key={p.id} className="hover:bg-slate-50/80">
@@ -489,12 +483,12 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                       <p className="font-semibold text-slate-900">{p.name}</p>
                     </td>
                     <td className="px-3 py-3">
-                      <p className="font-medium text-slate-800">{sup?.village}</p>
+                      <p className="font-medium text-slate-800">{sup?.name}</p>
                       <p className="text-[11px] text-slate-400">{sup?.province}</p>
                     </td>
                     <td className="px-3 py-3 text-slate-600">
                       <p>{p.material} • {p.style}</p>
-                      <p className="text-[11px] text-slate-400">{p.color}</p>
+                      <p className="text-[11px] text-slate-400">{p.color} • {p.shape}</p>
                     </td>
                     <td className="px-3 py-3 text-right font-bold text-slate-900">
                       ${p.importCostUsd.toFixed(2)}
@@ -572,7 +566,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <h3 className="font-display text-sm font-bold text-slate-900">
-                {editingProduct ? 'Cập nhật Thông tin Sản phẩm' : 'Thêm Sản phẩm Gốm sứ Mới'}
+                {editingProduct ? 'Cập nhật Thông tin Sản phẩm (PostgreSQL)' : 'Thêm Sản phẩm Gốm sứ Mới (PostgreSQL)'}
               </h3>
               <button
                 type="button"
@@ -606,7 +600,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
                   }
                   className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 focus:border-indigo-400 focus:outline-hidden"
                 >
-                  {PRODUCT_CATEGORIES.map((c) => (
+                  {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.shortName}
                     </option>
@@ -703,7 +697,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
               </div>
               <div>
                 <label className="mb-1 block font-semibold text-slate-600">
-                  Phù hợp {targetCountryMeta?.name} (%)
+                  Phù hợp {targetCountryMeta?.name ?? targetCountry} (%)
                 </label>
                 <input
                   type="number"
