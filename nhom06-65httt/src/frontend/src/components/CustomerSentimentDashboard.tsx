@@ -12,24 +12,64 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 import {
-  COUNTRIES,
-  PRODUCT_CATEGORIES,
+  CategoryMeta,
+  CountryMeta,
   ProductCategoryId,
 } from '../data/marketOverviewData';
 import {
-  ASPECT_SENTIMENTS,
-  COUNTRY_SENTIMENTS,
-  NLP_MODEL_EVALUATION,
-  REVIEW_SAMPLES,
+  AspectSentimentItem,
+  CountrySentimentMetric,
+  CustomerReviewSample,
+  NlpModelEvalMetric,
   SentimentLabel,
 } from '../data/sentimentData';
+import { LiveReviewAnalyzeResponse, analyzeReviewLiveApi } from '../services/api';
 import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
 
-export const CustomerSentimentDashboard: React.FC = () => {
+interface CustomerSentimentDashboardProps {
+  countries: CountryMeta[];
+  categories: CategoryMeta[];
+  countrySentiments: CountrySentimentMetric[];
+  aspectSentiments: AspectSentimentItem[];
+  reviewSamples: CustomerReviewSample[];
+  nlpEvaluation: NlpModelEvalMetric | null;
+}
+
+export const CustomerSentimentDashboard: React.FC<CustomerSentimentDashboardProps> = ({
+  countries,
+  categories,
+  countrySentiments,
+  aspectSentiments,
+  reviewSamples,
+  nlpEvaluation,
+}) => {
   const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
   const [selectedSentiment, setSelectedSentiment] = useState<'all' | SentimentLabel>('all');
+
+  // Live AI/NLP testing state connected to POST /api/sentiment/analyze
+  const [liveReviewText, setLiveReviewText] = useState(
+    'The ceramic mug glaze is durable and dishwasher safe, double foam box kept it completely intact.'
+  );
+  const [liveRating, setLiveRating] = useState(5);
+  const [liveResult, setLiveResult] = useState<LiveReviewAnalyzeResponse | null>(null);
+  const [liveLoading, setLiveLoading] = useState(false);
+
+  const handleAnalyzeLive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!liveReviewText.trim()) return;
+    setLiveLoading(true);
+    try {
+      const res = await analyzeReviewLiveApi({
+        reviewText: liveReviewText.trim(),
+        ratingStars: liveRating,
+      });
+      setLiveResult(res);
+    } finally {
+      setLiveLoading(false);
+    }
+  };
 
   const hasCustomFilter =
     selectedCountry !== 'all' || selectedCategory !== 'all' || selectedSentiment !== 'all';
@@ -42,9 +82,9 @@ export const CustomerSentimentDashboard: React.FC = () => {
 
   const activeCountries = useMemo(() => {
     return selectedCountry === 'all'
-      ? COUNTRY_SENTIMENTS
-      : COUNTRY_SENTIMENTS.filter((c) => c.countryCode === selectedCountry);
-  }, [selectedCountry]);
+      ? countrySentiments
+      : countrySentiments.filter((c) => c.countryCode === selectedCountry);
+  }, [selectedCountry, countrySentiments]);
 
   const kpis = useMemo(() => {
     const totalReviews = activeCountries.reduce((s, c) => s + c.totalReviews, 0);
@@ -75,18 +115,26 @@ export const CustomerSentimentDashboard: React.FC = () => {
   }, [activeCountries]);
 
   const filteredReviews = useMemo(() => {
-    return REVIEW_SAMPLES.filter((r) => {
+    return reviewSamples.filter((r) => {
       const cOk = selectedCountry === 'all' || r.countryCode === selectedCountry;
       const catOk = selectedCategory === 'all' || r.categoryId === selectedCategory;
       const sOk = selectedSentiment === 'all' || r.sentiment === selectedSentiment;
       return cOk && catOk && sOk;
     });
-  }, [selectedCountry, selectedCategory, selectedSentiment]);
+  }, [selectedCountry, selectedCategory, selectedSentiment, reviewSamples]);
 
   const maxAspectCount = Math.max(
-    ...ASPECT_SENTIMENTS.map((a) => Math.max(a.praiseCount, a.complaintCount)),
+    ...aspectSentiments.map((a) => Math.max(a.praiseCount, a.complaintCount)),
     1
   );
+
+  const topPraiseAspect = useMemo(() => {
+    return [...aspectSentiments].sort((a, b) => b.praiseCount - a.praiseCount)[0];
+  }, [aspectSentiments]);
+
+  const topComplaintAspect = useMemo(() => {
+    return [...aspectSentiments].sort((a, b) => b.complaintCount - a.complaintCount)[0];
+  }, [aspectSentiments]);
 
   return (
     <div className="space-y-4">
@@ -107,8 +155,8 @@ export const CustomerSentimentDashboard: React.FC = () => {
                 onChange={(e) => setSelectedCountry(e.target.value)}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
-                <option value="all">Tất cả 8 quốc gia</option>
-                {COUNTRIES.map((c) => (
+                <option value="all">Tất cả {countries.length} quốc gia</option>
+                {countries.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name}
                   </option>
@@ -124,7 +172,7 @@ export const CustomerSentimentDashboard: React.FC = () => {
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
                 <option value="all">Tất cả nhóm SP</option>
-                {PRODUCT_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.shortName}
                   </option>
@@ -175,7 +223,7 @@ export const CustomerSentimentDashboard: React.FC = () => {
         <KpiCard
           title="Điểm đánh giá trung bình"
           value={`${kpis.avgRating} / 5.0`}
-          subtitle={`Tổng hợp ${kpis.totalReviews.toLocaleString('en-US')} đánh giá quốc tế`}
+          subtitle={`Tổng hợp ${kpis.totalReviews.toLocaleString('en-US')} đánh giá trong PostgreSQL`}
           icon={<Star className="h-4.5 w-4.5" />}
         />
 
@@ -183,24 +231,20 @@ export const CustomerSentimentDashboard: React.FC = () => {
           title="Tỷ lệ cảm xúc Tích cực"
           value={`${kpis.positivePct}%`}
           subtitle={`Trung lập chiếm ${kpis.neutralPct}% tổng phản hồi`}
-          delta={3.4}
-          deltaLabel="so với quý trước"
           icon={<SmilePlus className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
           title="Tỷ lệ cảm xúc Tiêu cực"
           value={`${kpis.negativePct}%`}
-          subtitle="Tập trung phàn nàn: mẻ viền khi vận chuyển"
-          delta={-1.8}
-          deltaLabel="giảm phàn nàn"
+          subtitle={`Phàn nàn nhiều nhất: ${topComplaintAspect?.aspect.split('(')[0].trim() ?? '—'}`}
           icon={<AlertTriangle className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
           title="Độ chính xác AI/NLP (Test)"
-          value={`${NLP_MODEL_EVALUATION.macroF1Pct}% F1`}
-          subtitle={`Accuracy ${NLP_MODEL_EVALUATION.accuracyPct}% • Precision ${NLP_MODEL_EVALUATION.precisionPct}%`}
+          value={`${nlpEvaluation?.macroF1Pct ?? 0}% F1`}
+          subtitle={`Accuracy ${nlpEvaluation?.accuracyPct ?? 0}% • Precision ${nlpEvaluation?.precisionPct ?? 0}%`}
           icon={<BrainCircuit className="h-4.5 w-4.5" />}
         />
       </section>
@@ -210,12 +254,12 @@ export const CustomerSentimentDashboard: React.FC = () => {
         <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:items-center">
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
             <Sparkles className="h-3 w-3" />
-            Key Insight
+            Key Insight (PostgreSQL)
           </span>
           <p className="tabular-nums">
-            Khách hàng đánh giá rất cao <strong className="text-slate-900">chất lượng men (90.7% khen ngợi)</strong> và{' '}
-            <strong className="text-slate-900">thiết kế kiểu dáng (93.1% khen ngợi)</strong>; điểm nghẽn lớn nhất cần yêu cầu nhà cung cấp khắc phục là{' '}
-            <strong className="text-rose-700">đóng gói chống sốc</strong> (chiếm 34.5% tổng số phàn nàn).
+            Trích xuất từ bảng `review_aspects` ({aspectSentiments.reduce((s, a) => s + a.praiseCount + a.complaintCount, 0)} lượt khía cạnh):{' '}
+            khách hàng khen ngợi nhiều nhất ở <strong className="text-slate-900">{topPraiseAspect?.aspect ?? '—'}</strong> ({topPraiseAspect?.praiseCount ?? 0} lượt khen);{' '}
+            khía cạnh cần kiểm soát chất lượng kỹ nhất là <strong className="text-rose-700">{topComplaintAspect?.aspect ?? '—'}</strong> ({topComplaintAspect?.complaintCount ?? 0} lượt phàn nàn).
           </p>
         </div>
       </section>
@@ -226,10 +270,10 @@ export const CustomerSentimentDashboard: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                Phân bố Cảm xúc & Điểm đánh giá theo Quốc gia
+                Phân bố Cảm xúc & Điểm đánh giá theo Quốc gia (`product_reviews`)
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                Kết quả phân loại 3 lớp cảm xúc từ mô hình AI/NLP
+                Kết quả phân loại 3 lớp cảm xúc từ mô hình AI/NLP lưu trong PostgreSQL
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
@@ -246,8 +290,8 @@ export const CustomerSentimentDashboard: React.FC = () => {
           </div>
 
           <div className="mt-4 space-y-3 tabular-nums">
-            {COUNTRY_SENTIMENTS.map((item) => {
-              const country = COUNTRIES.find((c) => c.code === item.countryCode)!;
+            {countrySentiments.map((item) => {
+              const country = countries.find((c) => c.code === item.countryCode);
               const isSelected = selectedCountry === item.countryCode;
               return (
                 <button
@@ -263,7 +307,7 @@ export const CustomerSentimentDashboard: React.FC = () => {
                   <div className="mb-1.5 flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-2 font-semibold text-slate-800">
                       <CountryFlag code={item.countryCode} size={16} />
-                      <span>{country.name}</span>
+                      <span>{country?.name ?? item.countryCode}</span>
                       <span className="text-[11px] font-normal text-slate-400">
                         ({item.totalReviews.toLocaleString('en-US')} lượt)
                       </span>
@@ -302,85 +346,169 @@ export const CustomerSentimentDashboard: React.FC = () => {
         </div>
 
         {/* AI/NLP Model Evaluation Card */}
-        <div className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-5">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
-                <BrainCircuit className="h-3.5 w-3.5" />
-              </span>
-              <div>
-                <h3 className="font-display text-sm font-bold text-slate-900">
-                  Đánh giá Mô hình AI/NLP trên Tập kiểm thử
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  {NLP_MODEL_EVALUATION.modelName} • {NLP_MODEL_EVALUATION.datasetSplit}
-                </p>
+        {nlpEvaluation && (
+          <div className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-5">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
+                  <BrainCircuit className="h-3.5 w-3.5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-sm font-bold text-slate-900">
+                    Đánh giá Mô hình AI/NLP trên Tập kiểm thử
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {nlpEvaluation.modelName} • {nlpEvaluation.datasetSplit}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-4 gap-2 tabular-nums">
+                {[
+                  { label: 'Accuracy', val: `${nlpEvaluation.accuracyPct}%` },
+                  { label: 'Macro F1', val: `${nlpEvaluation.macroF1Pct}%` },
+                  { label: 'Precision', val: `${nlpEvaluation.precisionPct}%` },
+                  { label: 'Recall', val: `${nlpEvaluation.recallPct}%` },
+                ].map((m) => (
+                  <div
+                    key={m.label}
+                    className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 text-center"
+                  >
+                    <p className="text-[10px] font-semibold text-slate-500 uppercase">{m.label}</p>
+                    <p className="mt-0.5 font-display text-sm font-bold text-indigo-700">{m.val}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs tabular-nums">
+                  <thead>
+                    <tr className="border-y border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase">
+                      <th className="px-2.5 py-2">Lớp cảm xúc</th>
+                      <th className="px-2.5 py-2 text-right">Precision</th>
+                      <th className="px-2.5 py-2 text-right">Recall</th>
+                      <th className="px-2.5 py-2 text-right">F1-Score</th>
+                      <th className="px-2.5 py-2 text-right">Support</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {nlpEvaluation.perClass.map((cls) => (
+                      <tr key={cls.label}>
+                        <td className="px-2.5 py-2 font-semibold text-slate-800">{cls.label}</td>
+                        <td className="px-2.5 py-2 text-right text-slate-600">{cls.precision}%</td>
+                        <td className="px-2.5 py-2 text-right text-slate-600">{cls.recall}%</td>
+                        <td className="px-2.5 py-2 text-right font-bold text-indigo-700">{cls.f1}%</td>
+                        <td className="px-2.5 py-2 text-right text-slate-500">{cls.support}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-4 gap-2 tabular-nums">
-              {[
-                { label: 'Accuracy', val: `${NLP_MODEL_EVALUATION.accuracyPct}%` },
-                { label: 'Macro F1', val: `${NLP_MODEL_EVALUATION.macroF1Pct}%` },
-                { label: 'Precision', val: `${NLP_MODEL_EVALUATION.precisionPct}%` },
-                { label: 'Recall', val: `${NLP_MODEL_EVALUATION.recallPct}%` },
-              ].map((m) => (
-                <div
-                  key={m.label}
-                  className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 text-center"
-                >
-                  <p className="text-[10px] font-semibold text-slate-500 uppercase">{m.label}</p>
-                  <p className="mt-0.5 font-display text-sm font-bold text-indigo-700">{m.val}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs tabular-nums">
-                <thead>
-                  <tr className="border-y border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase">
-                    <th className="px-2.5 py-2">Lớp cảm xúc</th>
-                    <th className="px-2.5 py-2 text-right">Precision</th>
-                    <th className="px-2.5 py-2 text-right">Recall</th>
-                    <th className="px-2.5 py-2 text-right">F1-Score</th>
-                    <th className="px-2.5 py-2 text-right">Support</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {NLP_MODEL_EVALUATION.perClass.map((cls) => (
-                    <tr key={cls.label}>
-                      <td className="px-2.5 py-2 font-semibold text-slate-800">{cls.label}</td>
-                      <td className="px-2.5 py-2 text-right text-slate-600">{cls.precision}%</td>
-                      <td className="px-2.5 py-2 text-right text-slate-600">{cls.recall}%</td>
-                      <td className="px-2.5 py-2 text-right font-bold text-indigo-700">{cls.f1}%</td>
-                      <td className="px-2.5 py-2 text-right text-slate-500">{cls.support}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
+              Mô hình đạt độ tin cậy cao trên cả 3 lớp cảm xúc (<strong className="text-emerald-700">Accuracy {nlpEvaluation.accuracyPct}%</strong>,{' '}
+              <strong className="text-indigo-700">Macro-F1 {nlpEvaluation.macroF1Pct}%</strong>), đồng bộ trực tiếp vào bảng `product_reviews` và `review_aspects`.
             </div>
           </div>
+        )}
+      </section>
 
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
-            Mô hình đạt độ tin cậy cao nhất ở lớp <strong className="text-emerald-700">Tích cực (94.9% F1)</strong> và{' '}
-            <strong className="text-rose-700">Tiêu cực (92.0% F1)</strong>, đảm bảo phát hiện chính xác các sản phẩm có lỗi chất lượng trước khi tái đặt hàng.
+      {/* Live AI/NLP Review Analyzer via FastAPI Backend */}
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-600">
+              <BrainCircuit className="h-3.5 w-3.5" />
+            </span>
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Kiểm thử Mô hình AI/NLP Trực tiếp (FastAPI Backend `/api/sentiment/analyze`)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Nhập nhận xét khách hàng tiếng Anh để chạy trực tiếp mô hình CalibratedLinearSVC & trích xuất khía cạnh ABSA
+              </p>
+            </div>
           </div>
         </div>
+
+        <form onSubmit={handleAnalyzeLive} className="mt-3 flex flex-wrap items-center gap-2.5 text-xs">
+          <input
+            type="text"
+            value={liveReviewText}
+            onChange={(e) => setLiveReviewText(e.target.value)}
+            placeholder="Nhập bình luận khách hàng quốc tế (Amazon / Etsy)..."
+            className="min-w-64 flex-1 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-slate-800 focus:border-indigo-400 focus:bg-white focus:outline-hidden"
+          />
+          <select
+            value={liveRating}
+            onChange={(e) => setLiveRating(Number(e.target.value))}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 font-semibold text-slate-800 focus:outline-hidden"
+          >
+            {[5, 4, 3, 2, 1].map((st) => (
+              <option key={st} value={st}>
+                {st} Sao (★)
+              </option>
+            ))}
+          </select>
+          <button
+            type="submit"
+            disabled={liveLoading}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {liveLoading ? 'Đang phân tích...' : 'Phân tích AI/NLP'}
+          </button>
+        </form>
+
+        {liveResult && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200/80 bg-indigo-50/50 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-slate-700">Kết quả dự đoán:</span>
+              <span
+                className={`rounded-md px-2 py-0.5 font-bold ${
+                  liveResult.sentimentKey === 'positive'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : liveResult.sentimentKey === 'negative'
+                      ? 'bg-rose-100 text-rose-800'
+                      : 'bg-slate-200 text-slate-800'
+                }`}
+              >
+                {liveResult.sentimentLabel} (Độ tự tin: {liveResult.confidencePct}%)
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-500">Khía cạnh ABSA trích xuất:</span>
+              {liveResult.aspects.length > 0 ? (
+                liveResult.aspects.map((asp, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded border border-indigo-200 bg-white px-2 py-0.5 font-medium text-indigo-800"
+                  >
+                    {asp.aspectCategory} ({asp.aspectSentiment})
+                  </span>
+                ))
+              ) : (
+                <span className="text-slate-500">Đánh giá tổng quát</span>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Row 3: Aspect-Based Praise vs Complaint Extraction */}
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
         <div>
           <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-            Trích xuất Đặc điểm được Khen ngợi & Phàn nàn (Aspect Sentiment)
+            Trích xuất Đặc điểm được Khen ngợi & Phàn nàn (`review_aspects`)
           </h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            So sánh số lượt nhắc tích cực (bên phải) và tiêu cực (bên trái) trên từng thuộc tính sản phẩm
+            So sánh số lượt nhắc tích cực (bên phải) và tiêu cực (bên trái) trên từng thuộc tính sản phẩm từ PostgreSQL
           </p>
         </div>
 
         <div className="mt-4 space-y-3 tabular-nums">
-          {ASPECT_SENTIMENTS.map((asp) => {
+          {aspectSentiments.map((asp) => {
             const praiseW = (asp.praiseCount / maxAspectCount) * 100;
             const complaintW = (asp.complaintCount / maxAspectCount) * 100;
             return (
@@ -438,10 +566,10 @@ export const CustomerSentimentDashboard: React.FC = () => {
             </span>
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900">
-                Mẫu Đánh giá Thực tế đã Gắn nhãn AI/NLP ({filteredReviews.length})
+                Mẫu Đánh giá Thực tế từ PostgreSQL (`product_reviews` — {filteredReviews.length})
               </h3>
               <p className="text-xs text-slate-500">
-                Minh họa nội dung đánh giá khách hàng và từ khóa thuộc tính trích xuất
+                Nội dung đánh giá khách hàng thực tế và khía cạnh ABSA trích xuất từ CSDL
               </p>
             </div>
           </div>
@@ -449,7 +577,7 @@ export const CustomerSentimentDashboard: React.FC = () => {
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           {filteredReviews.map((rv) => {
-            const country = COUNTRIES.find((c) => c.code === rv.countryCode);
+            const country = countries.find((c) => c.code === rv.countryCode);
             return (
               <div
                 key={rv.id}
@@ -459,7 +587,7 @@ export const CustomerSentimentDashboard: React.FC = () => {
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900">
                       <CountryFlag code={rv.countryCode} size={16} />
-                      <span>{country?.name}</span>
+                      <span>{country?.name ?? rv.countryCode}</span>
                       <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
                         {rv.platform}
                       </span>
@@ -483,8 +611,8 @@ export const CustomerSentimentDashboard: React.FC = () => {
                   </div>
 
                   <p className="mt-2 text-xs font-bold text-slate-900">{rv.productName}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-700">"{rv.excerptVi}"</p>
-                  <p className="mt-1 text-[11px] italic text-slate-400">"{rv.excerptOrig}"</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-700">&ldquo;{rv.excerptVi}&rdquo;</p>
+                  <p className="mt-1 text-[11px] italic text-slate-400">&ldquo;{rv.excerptOrig}&rdquo;</p>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
