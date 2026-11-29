@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-28T16:19:36.533054+00:00",
+  "generated_at": "2026-11-29T00:51:24.835122+00:00",
   "schema_reference": "src/database/01_init_oltp_erd_schema.sql",
-  "total_tables": 11,
-  "total_rows": 35398,
+  "total_tables": 12,
+  "total_rows": 37216,
   "tables": {
     "countries.csv": {
       "row_count": 227,
@@ -144,8 +144,8 @@
         "sentiment_label",
         "sentiment_score"
       ],
-      "size_bytes": 506204,
-      "sha256": "a2c880bfffd3d55a061bc84440727a1c3eeb51a7ae847051772aa888da0c9db9"
+      "size_bytes": 522412,
+      "sha256": "0204969e6f74e6f7ff8167f6815941f7271b56a2824c15ea47109d71d40c39d8"
     },
     "suppliers.csv": {
       "row_count": 3,
@@ -188,6 +188,18 @@
       ],
       "size_bytes": 1207415,
       "sha256": "e9ac676a9ecd741df3094676f0b1280bd6e8ba87a86fe9a006875cdc51d10ce1"
+    },
+    "review_aspects.csv": {
+      "row_count": 1818,
+      "columns": [
+        "aspect_id",
+        "review_id",
+        "aspect_category",
+        "aspect_sentiment",
+        "extracted_phrase"
+      ],
+      "size_bytes": 188400,
+      "sha256": "96a88bf7b87844e06b79271bdba7f20eb59cb30a51ca027540058c532d73a25d"
     }
   }
 }
