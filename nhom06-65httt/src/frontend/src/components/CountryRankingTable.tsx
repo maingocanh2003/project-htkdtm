@@ -125,7 +125,7 @@ export const CountryRankingTable: React.FC<CountryRankingTableProps> = ({
                 <SortButton label="YoY (%)" column="yoyGrowthPct" />
               </th>
               <th className="px-3.5 py-2.5 text-right">
-                <SortButton label="CAGR 21-25" column="cagr2125Pct" />
+                <SortButton label="CAGR (%)" column="cagr2125Pct" />
               </th>
               <th className="px-3.5 py-2.5 text-center">
                 <SortButton label="Google Trends" column="avgSearchIndex" />
@@ -180,7 +180,7 @@ export const CountryRankingTable: React.FC<CountryRankingTableProps> = ({
                   </span>
                 </td>
                 <td className="px-3.5 py-3 text-right font-medium text-slate-700">
-                  +{row.cagr2125Pct}%
+                  {row.cagr2125Pct >= 0 ? `+${row.cagr2125Pct}%` : `${row.cagr2125Pct}%`}
                 </td>
                 <td className="px-3.5 py-3">
                   <div className="mx-auto flex w-20 items-center gap-1.5">

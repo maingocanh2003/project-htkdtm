@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart2,
@@ -20,18 +20,29 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AVAILABLE_YEARS,
-  COUNTRIES,
+  CategoryMeta,
+  CompetitorShare,
+  CountryMeta,
   CountrySummaryRow,
   MetricMode,
-  PRODUCT_CATEGORIES,
   ProductCategoryId,
   QuarterFilter,
+  TradeFactRecord,
   computeCountrySummaries,
   computeTimeSeries,
   formatTons,
   formatUsdMillions,
 } from './data/marketOverviewData';
+import {
+  AspectSentimentItem,
+  CountrySentimentMetric,
+  CustomerReviewSample,
+  NlpModelEvalMetric,
+} from './data/sentimentData';
+import {
+  CountryTasteProfile,
+  TrendingTasteCombo,
+} from './data/tasteData';
 import { KpiCard } from './components/KpiCard';
 import { ImportTrendChart } from './components/ImportTrendChart';
 import { MarketShareDonut } from './components/MarketShareDonut';
@@ -48,10 +59,20 @@ import { CustomerSentimentDashboard } from './components/CustomerSentimentDashbo
 import { SuppliersProductsDashboard } from './components/SuppliersProductsDashboard';
 import { OrderRecommendationModule } from './components/OrderRecommendationModule';
 import {
-  INITIAL_SUPPLIERS,
-  INITIAL_SUPPLIER_PRODUCTS,
+  DomesticSupplier,
   SupplierProduct,
 } from './data/suppliersData';
+import {
+  DatabaseSchemaStatus,
+  OrderPlanSaveRequest,
+  SavedOrderRecommendation,
+  createSupplierProductApi,
+  deleteSupplierProductApi,
+  fetchDashboardBootstrap,
+  fetchDatabaseSchema,
+  saveOrderRecommendationsApi,
+  updateSupplierProductApi,
+} from './services/api';
 
 type NavModuleId =
   | 'dashboard1'
@@ -115,8 +136,8 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [schemaModalOpen, setSchemaModalOpen] = useState(false);
 
-  // Dashboard 1 Interactive Filters
-  const [selectedYear, setSelectedYear] = useState<number | 'all'>(2025);
+  // Dashboard 1 Interactive Filters (initialized from PostgreSQL availableYears)
+  const [selectedYear, setSelectedYear] = useState<number | 'all'>('all');
   const [selectedQuarter, setSelectedQuarter] = useState<QuarterFilter>('all');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
@@ -125,24 +146,109 @@ export function App() {
   const [highlightedCountry, setHighlightedCountry] = useState<string | null>(null);
   const [inspectedCountry, setInspectedCountry] = useState<CountrySummaryRow | null>(null);
 
-  // Shared state for Dashboard 4 (Products & Suppliers CRUD) & Decision Support Module
-  const [supplierProducts, setSupplierProducts] = useState<SupplierProduct[]>(
-    INITIAL_SUPPLIER_PRODUCTS
-  );
+  // Shared state for PostgreSQL Backend API data & CRUD synchronization (No hardcoded mock arrays)
+  const [loadingBootstrap, setLoadingBootstrap] = useState(true);
+  const [backendConnected, setBackendConnected] = useState(false);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [schemaStatus, setSchemaStatus] = useState<DatabaseSchemaStatus | null>(null);
+  const [availableYearsData, setAvailableYearsData] = useState<number[]>([]);
+  const [countriesData, setCountriesData] = useState<CountryMeta[]>([]);
+  const [categoriesData, setCategoriesData] = useState<CategoryMeta[]>([]);
+  const [tradeFactsData, setTradeFactsData] = useState<TradeFactRecord[]>([]);
+  const [competitorSharesData, setCompetitorSharesData] = useState<CompetitorShare[]>([]);
+  const [tasteProfilesData, setTasteProfilesData] = useState<CountryTasteProfile[]>([]);
+  const [trendingCombosData, setTrendingCombosData] = useState<TrendingTasteCombo[]>([]);
+  const [countrySentimentsData, setCountrySentimentsData] = useState<CountrySentimentMetric[]>([]);
+  const [aspectSentimentsData, setAspectSentimentsData] = useState<AspectSentimentItem[]>([]);
+  const [reviewSamplesData, setReviewSamplesData] = useState<CustomerReviewSample[]>([]);
+  const [nlpEvalData, setNlpEvalData] = useState<NlpModelEvalMetric | null>(null);
+  const [suppliers, setSuppliers] = useState<DomesticSupplier[]>([]);
+  const [supplierProducts, setSupplierProducts] = useState<SupplierProduct[]>([]);
+  const [savedRecommendations, setSavedRecommendations] = useState<SavedOrderRecommendation[]>([]);
   const [decisionCountry, setDecisionCountry] = useState<string>('US');
 
+  const loadBootstrapData = useCallback(() => {
+    setLoadingBootstrap(true);
+    setBootstrapError(null);
+    fetchDashboardBootstrap()
+      .then((payload) => {
+        setBackendConnected(true);
+        setSchemaStatus(payload.schemaStatus);
+        const yrs = payload.availableYears ?? [];
+        setAvailableYearsData(yrs);
+        if (yrs.length > 0) {
+          setSelectedYear((prev) => (prev === 'all' || !yrs.includes(prev) ? yrs[yrs.length - 1] : prev));
+        }
+        setCountriesData(payload.countries ?? []);
+        setCategoriesData(payload.categories ?? []);
+        setTradeFactsData(payload.tradeFacts ?? []);
+        setCompetitorSharesData(payload.competitorShares ?? []);
+        setTasteProfilesData(payload.tasteProfiles ?? []);
+        setTrendingCombosData(payload.trendingCombos ?? []);
+        setCountrySentimentsData(payload.countrySentiments ?? []);
+        setAspectSentimentsData(payload.aspectSentiments ?? []);
+        setReviewSamplesData(payload.reviewSamples ?? []);
+        setNlpEvalData(payload.nlpModelEvaluation ?? null);
+        setSuppliers(payload.suppliers ?? []);
+        setSupplierProducts(payload.supplierProducts ?? []);
+        setSavedRecommendations(payload.savedRecommendations ?? []);
+      })
+      .catch((err) => {
+        setBackendConnected(false);
+        setBootstrapError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể kết nối tới FastAPI Backend & PostgreSQL (ceramic_bi_db).'
+        );
+      })
+      .finally(() => {
+        setLoadingBootstrap(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    loadBootstrapData();
+  }, [loadBootstrapData]);
+
+  const refreshSchemaStatus = () => {
+    fetchDatabaseSchema()
+      .then((st) => setSchemaStatus(st))
+      .catch(() => undefined);
+  };
+
   const handleAddProduct = (product: SupplierProduct) => {
-    setSupplierProducts((prev) => [product, ...prev]);
+    createSupplierProductApi(product)
+      .then((created) => {
+        setSupplierProducts((prev) => [created, ...prev]);
+        refreshSchemaStatus();
+      })
+      .catch(() => undefined);
   };
 
   const handleUpdateProduct = (updated: SupplierProduct) => {
-    setSupplierProducts((prev) =>
-      prev.map((p) => (p.id === updated.id ? updated : p))
-    );
+    updateSupplierProductApi(updated)
+      .then((saved) => {
+        setSupplierProducts((prev) =>
+          prev.map((p) => (p.id === updated.id || p.id === saved.id ? saved : p))
+        );
+        refreshSchemaStatus();
+      })
+      .catch(() => undefined);
   };
 
   const handleDeleteProduct = (id: string) => {
-    setSupplierProducts((prev) => prev.filter((p) => p.id !== id));
+    deleteSupplierProductApi(id)
+      .then(() => {
+        setSupplierProducts((prev) => prev.filter((p) => p.id !== id));
+        refreshSchemaStatus();
+      })
+      .catch(() => undefined);
+  };
+
+  const handleSaveOrderPlan = async (payload: OrderPlanSaveRequest) => {
+    const created = await saveOrderRecommendationsApi(payload);
+    setSavedRecommendations((prev) => [...created, ...prev]);
+    refreshSchemaStatus();
   };
 
   const toggleCountryFilter = (code: string) => {
@@ -151,8 +257,16 @@ export function App() {
     );
   };
 
+  const defaultLatestYear =
+    availableYearsData.length > 0
+      ? availableYearsData[availableYearsData.length - 1]
+      : 'all';
+  const minAvailableYear = availableYearsData[0] ?? 2019;
+  const maxAvailableYear =
+    availableYearsData[availableYearsData.length - 1] ?? 2023;
+
   const resetFilters = () => {
-    setSelectedYear(2025);
+    setSelectedYear(defaultLatestYear);
     setSelectedQuarter('all');
     setSelectedCategory('all');
     setSelectedCountries([]);
@@ -166,8 +280,21 @@ export function App() {
         selectedQuarter,
         selectedCategory,
         selectedCountries,
+        tradeFacts: tradeFactsData,
+        countries: countriesData,
+        categories: categoriesData,
+        availableYears: availableYearsData,
       }),
-    [selectedYear, selectedQuarter, selectedCategory, selectedCountries]
+    [
+      selectedYear,
+      selectedQuarter,
+      selectedCategory,
+      selectedCountries,
+      tradeFactsData,
+      countriesData,
+      categoriesData,
+      availableYearsData,
+    ]
   );
 
   const timeSeries = useMemo(
@@ -178,8 +305,18 @@ export function App() {
         selectedQuarter,
         selectedCategory,
         selectedCountries,
+        tradeFacts: tradeFactsData,
+        availableYears: availableYearsData,
       }),
-    [granularity, selectedYear, selectedQuarter, selectedCategory, selectedCountries]
+    [
+      granularity,
+      selectedYear,
+      selectedQuarter,
+      selectedCategory,
+      selectedCountries,
+      tradeFactsData,
+      availableYearsData,
+    ]
   );
 
   // Executive KPI aggregates
@@ -189,7 +326,7 @@ export function App() {
     const totalVol = countryRows.reduce((s, r) => s + r.importVolumeTons, 0);
 
     const weightedGrowth =
-      totalPrevVal > 0 && selectedYear !== 2021
+      totalPrevVal > 0 && selectedYear !== minAvailableYear
         ? ((totalVal - totalPrevVal) / totalPrevVal) * 100
         : countryRows.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(countryRows.length, 1);
 
@@ -235,7 +372,7 @@ export function App() {
       sparkGrowth,
       sparkTrends,
     };
-  }, [countryRows, timeSeries, metricMode, selectedYear]);
+  }, [countryRows, timeSeries, metricMode, selectedYear, minAvailableYear]);
 
   const handleSelectCountryHighlight = (code: string) => {
     setHighlightedCountry((prev) => (prev === code ? null : code));
@@ -248,7 +385,7 @@ export function App() {
       'GiaTriNK_TrieuUSD',
       'KhoiLuong_Tan',
       'TangTruong_YoY_Pct',
-      'CAGR_21_25_Pct',
+      'CAGR_Pct',
       'GoogleTrends',
       'ThiPhanVN_Pct',
       'NhomNoiBat',
@@ -279,7 +416,7 @@ export function App() {
   };
 
   const hasCustomFilter =
-    selectedYear !== 2025 ||
+    selectedYear !== defaultLatestYear ||
     selectedQuarter !== 'all' ||
     selectedCategory !== 'all' ||
     selectedCountries.length > 0;
@@ -357,18 +494,24 @@ export function App() {
           >
             <span className="flex items-center gap-2">
               <Database className="h-3.5 w-3.5 text-indigo-400" />
-              <span>Data Schema</span>
+              <span>CSDL & Schema</span>
             </span>
             <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-              Star (4)
+              {schemaStatus
+                ? `${schemaStatus.oltpTableCount + schemaStatus.olapTableCount} Bảng`
+                : '21 Bảng'}
             </span>
           </button>
 
           <div className="flex items-center justify-between px-1 text-[11px] text-slate-500">
-            <span>Đồng bộ ETL</span>
+            <span>PostgreSQL</span>
             <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              PostgreSQL Ready
+              {schemaStatus?.connectedToPostgres
+                ? 'PostgreSQL Connected'
+                : backendConnected
+                  ? 'FastAPI Connected'
+                  : 'Đang kết nối...'}
             </span>
           </div>
         </div>
@@ -453,7 +596,7 @@ export function App() {
                   </h1>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Phân tích thị trường nhập khẩu & hỗ trợ quyết định đặt hàng xuất khẩu gốm sứ Việt Nam
+                  Dữ liệu truy vấn trực tiếp từ CSDL PostgreSQL (`ceramic_bi_db`) • Hỗ trợ quyết định đặt hàng xuất khẩu gốm sứ Việt Nam
                 </p>
               </div>
             </div>
@@ -461,7 +604,7 @@ export function App() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 sm:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                UN Comtrade • ITC Trade Map • Google Trends
+                PostgreSQL `ceramic_bi_db` • UN Comtrade • ITC • Google Trends
               </span>
               {activeNav === 'dashboard1' && (
                 <button
@@ -479,7 +622,33 @@ export function App() {
 
         {/* Body */}
         <main className="mx-auto w-full max-w-[1440px] flex-1 space-y-4 px-4 py-5 sm:px-6 lg:px-8">
-          {activeNav === 'dashboard1' ? (
+          {loadingBootstrap && countriesData.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] bg-white py-16 text-center">
+              <Database className="h-8 w-8 animate-pulse text-indigo-600" />
+              <p className="mt-3 font-display text-sm font-bold text-slate-900">
+                Đang tải dữ liệu trực tiếp từ CSDL PostgreSQL (`ceramic_bi_db`)...
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Truy vấn 13 bảng OLTP ERD &amp; 8 bảng OLAP Star Schema qua FastAPI Backend
+              </p>
+            </div>
+          ) : bootstrapError && countriesData.length === 0 ? (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-white py-16 text-center">
+              <Database className="h-8 w-8 text-rose-600" />
+              <p className="mt-3 font-display text-sm font-bold text-slate-900">
+                Chưa kết nối được tới FastAPI Backend &amp; PostgreSQL (`ceramic_bi_db`)
+              </p>
+              <p className="mt-1 max-w-md text-xs text-slate-500">{bootstrapError}</p>
+              <button
+                type="button"
+                onClick={loadBootstrapData}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Thử kết nối lại
+              </button>
+            </div>
+          ) : activeNav === 'dashboard1' ? (
             <>
               {/* Compact Single-Row Filter Bar */}
               <section className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-2.5">
@@ -503,8 +672,10 @@ export function App() {
                         }
                         className="bg-transparent font-semibold text-slate-900 tabular-nums focus:outline-hidden"
                       >
-                        <option value="all">2021–2025</option>
-                        {[...AVAILABLE_YEARS].reverse().map((yr) => (
+                        <option value="all">
+                          {minAvailableYear}–{maxAvailableYear}
+                        </option>
+                        {[...availableYearsData].reverse().map((yr) => (
                           <option key={yr} value={yr}>
                             {yr}
                           </option>
@@ -542,7 +713,7 @@ export function App() {
                         className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
                       >
                         <option value="all">Tất cả gốm sứ</option>
-                        {PRODUCT_CATEGORIES.map((cat) => (
+                        {categoriesData.map((cat) => (
                           <option key={cat.id} value={cat.id}>
                             {cat.shortName}
                           </option>
@@ -552,7 +723,7 @@ export function App() {
 
                     {/* Country Multi-Select Dropdown */}
                     <CountryMultiSelect
-                      countries={COUNTRIES}
+                      countries={countriesData}
                       selectedCodes={selectedCountries}
                       onToggleCountry={toggleCountryFilter}
                       onClearAll={() => setSelectedCountries([])}
@@ -572,7 +743,7 @@ export function App() {
                 </div>
               </section>
 
-              {/* Row 1: 4 Clean SaaS KPI Cards (No top gradient bars, no truncation) */}
+              {/* Row 1: 4 Clean SaaS KPI Cards */}
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <KpiCard
                   title="Tổng quy mô nhập khẩu"
@@ -594,7 +765,7 @@ export function App() {
 
                 <KpiCard
                   title="Tốc độ tăng trưởng TB"
-                  value={`+${kpiStats.avgGrowth}%`}
+                  value={`${kpiStats.avgGrowth >= 0 ? '+' : ''}${kpiStats.avgGrowth}%`}
                   subtitle={
                     kpiStats.fastestGrowing ? (
                       <span className="inline-flex items-center gap-1.5">
@@ -647,13 +818,13 @@ export function App() {
                 />
               </section>
 
-              {/* Key Insight Summary Bar (Directly under KPI row) */}
+              {/* Key Insight Summary Bar */}
               {kpiStats.topByValue && kpiStats.fastestGrowing && (
                 <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3">
                   <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:items-center">
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
                       <Sparkles className="h-3 w-3" />
-                      Key Insight
+                      Key Insight (PostgreSQL)
                     </span>
                     <p className="tabular-nums">
                       <strong className="inline-flex items-center gap-1 text-slate-900">
@@ -670,9 +841,10 @@ export function App() {
                         <CountryFlag code={kpiStats.fastestGrowing.country.code} size={13} />
                         {kpiStats.fastestGrowing.country.name}
                       </strong>{' '}
-                      bứt phá nhanh nhất (
+                      tăng trưởng nổi bật nhất (
                       <strong className="text-emerald-700">
-                        +{kpiStats.fastestGrowing.yoyGrowthPct}% YoY
+                        {kpiStats.fastestGrowing.yoyGrowthPct >= 0 ? '+' : ''}
+                        {kpiStats.fastestGrowing.yoyGrowthPct}% YoY
                       </strong>
                       , Trends {kpiStats.fastestGrowing.avgSearchIndex}/100).
                     </p>
@@ -722,6 +894,8 @@ export function App() {
                 <div className="xl:col-span-6">
                   <CountryComparisonPanel
                     rows={countryRows}
+                    categories={categoriesData}
+                    competitorShares={competitorSharesData}
                     highlightedCountry={highlightedCountry}
                     onSelectCountry={handleSelectCountryHighlight}
                   />
@@ -738,12 +912,26 @@ export function App() {
               </section>
             </>
           ) : activeNav === 'dashboard2' ? (
-            <TasteDashboard />
+            <TasteDashboard
+              countries={countriesData}
+              categories={categoriesData}
+              tasteProfiles={tasteProfilesData}
+              trendingCombos={trendingCombosData}
+            />
           ) : activeNav === 'dashboard3' ? (
-            <CustomerSentimentDashboard />
+            <CustomerSentimentDashboard
+              countries={countriesData}
+              categories={categoriesData}
+              countrySentiments={countrySentimentsData}
+              aspectSentiments={aspectSentimentsData}
+              reviewSamples={reviewSamplesData}
+              nlpEvaluation={nlpEvalData}
+            />
           ) : activeNav === 'dashboard4' ? (
             <SuppliersProductsDashboard
-              suppliers={INITIAL_SUPPLIERS}
+              countries={countriesData}
+              categories={categoriesData}
+              suppliers={suppliers}
               products={supplierProducts}
               onAddProduct={handleAddProduct}
               onUpdateProduct={handleUpdateProduct}
@@ -755,9 +943,16 @@ export function App() {
             />
           ) : (
             <OrderRecommendationModule
-              suppliers={INITIAL_SUPPLIERS}
+              countries={countriesData}
+              categories={categoriesData}
+              tradeFacts={tradeFactsData}
+              availableYears={availableYearsData}
+              countrySentiments={countrySentimentsData}
+              suppliers={suppliers}
               products={supplierProducts}
               initialCountry={decisionCountry}
+              savedRecommendations={savedRecommendations}
+              onSaveOrderPlan={handleSaveOrderPlan}
             />
           )}
         </main>
@@ -766,11 +961,16 @@ export function App() {
       {/* Modals & Drawers */}
       <CountryDetailDrawer
         row={inspectedCountry}
+        availableYears={availableYearsData}
+        categories={categoriesData}
+        tradeFacts={tradeFactsData}
+        competitorShares={competitorSharesData}
         onClose={() => setInspectedCountry(null)}
       />
       <DataSchemaModal
         open={schemaModalOpen}
         onClose={() => setSchemaModalOpen(false)}
+        schemaStatus={schemaStatus}
       />
     </div>
   );

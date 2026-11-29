@@ -91,6 +91,16 @@ class PostgresConnector:
                     rows = cur.fetchall()
                     frames[name] = pd.DataFrame(rows, columns=cols)
         frames["trade_statistics"]["hs_code"] = frames["trade_statistics"]["hs_code"].astype(str)
+        for col in ("trade_value_usd", "fob_value_usd", "cif_value_usd", "net_weight_kg", "qty_amount", "market_share_pct", "yoy_growth_rate"):
+            if col in frames["trade_statistics"].columns:
+                frames["trade_statistics"][col] = pd.to_numeric(frames["trade_statistics"][col], errors="coerce")
+        for col in ("price_usd", "avg_rating"):
+            if col in frames["market_products"].columns:
+                frames["market_products"][col] = pd.to_numeric(frames["market_products"][col], errors="coerce")
+        if "growth_pct" in frames["trending_keywords"].columns:
+            frames["trending_keywords"]["growth_pct"] = pd.to_numeric(frames["trending_keywords"]["growth_pct"], errors="coerce")
+        if "sentiment_score" in frames["product_reviews"].columns:
+            frames["product_reviews"]["sentiment_score"] = pd.to_numeric(frames["product_reviews"]["sentiment_score"], errors="coerce")
         frames["product_reviews"] = _attach_reference_labels(frames["product_reviews"])
         return AnalysisDataset(source_name="postgresql_ceramic_bi_db", **frames)
 

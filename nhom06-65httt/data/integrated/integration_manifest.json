@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-11-29T00:51:24.835122+00:00",
+  "generated_at": "2026-11-29T10:32:47.086036+00:00",
   "schema_reference": "src/database/01_init_oltp_erd_schema.sql",
-  "total_tables": 12,
-  "total_rows": 37216,
+  "total_tables": 11,
+  "total_rows": 35398,
   "tables": {
     "countries.csv": {
       "row_count": 227,
@@ -90,8 +90,8 @@
         "trend_classification",
         "recorded_period"
       ],
-      "size_bytes": 73789,
-      "sha256": "11ac790922661e13b3946ba61113bbfd47b794a50a9511c8d988ecd90f199710"
+      "size_bytes": 74089,
+      "sha256": "20571b8997b66e7449ce688c1c17792e5d9bf3f05b390d8410daf3834b792beb"
     },
     "market_products.csv": {
       "row_count": 1693,
@@ -116,7 +116,7 @@
         "product_url"
       ],
       "size_bytes": 493564,
-      "sha256": "a98b0ca8bdee8827975a27658a8569ddfa663f38253e93b794a2f0bb2484212d"
+      "sha256": "80bfbceaf9a7410e0bfc2e3874d9f454aae27ecef88911e0f08903e48bd0b22d"
     },
     "customers.csv": {
       "row_count": 1186,
@@ -128,8 +128,8 @@
         "platform_source",
         "verified_purchase"
       ],
-      "size_bytes": 55992,
-      "sha256": "13694e4a6f93e0c04858876f7a90f6f46d68f646b4806ac2fad8d01b0e8574b6"
+      "size_bytes": 55994,
+      "sha256": "23bcf179418883da479a0ba87b10629485f14c8a80bd90ef64be8b2909388d00"
     },
     "product_reviews.csv": {
       "row_count": 1186,
@@ -144,8 +144,8 @@
         "sentiment_label",
         "sentiment_score"
       ],
-      "size_bytes": 522412,
-      "sha256": "0204969e6f74e6f7ff8167f6815941f7271b56a2824c15ea47109d71d40c39d8"
+      "size_bytes": 506209,
+      "sha256": "b58ca6567a012247011e78380c1dc171c4e40f3e70a0721e2ae9a1cb6619d805"
     },
     "suppliers.csv": {
       "row_count": 3,
@@ -186,20 +186,8 @@
         "image_url",
         "product_url"
       ],
-      "size_bytes": 1207415,
-      "sha256": "e9ac676a9ecd741df3094676f0b1280bd6e8ba87a86fe9a006875cdc51d10ce1"
-    },
-    "review_aspects.csv": {
-      "row_count": 1818,
-      "columns": [
-        "aspect_id",
-        "review_id",
-        "aspect_category",
-        "aspect_sentiment",
-        "extracted_phrase"
-      ],
-      "size_bytes": 188400,
-      "sha256": "96a88bf7b87844e06b79271bdba7f20eb59cb30a51ca027540058c532d73a25d"
+      "size_bytes": 1211046,
+      "sha256": "0e2096ea9bdb4c65f59382c6e632cf67135eddb980d89f92e0cc4a1400dba4a5"
     }
   }
 }

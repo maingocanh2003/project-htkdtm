@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Database,
   DollarSign,
   Download,
   PackageCheck,
@@ -10,28 +11,47 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import {
-  COUNTRIES,
-  PRODUCT_CATEGORIES,
+  CategoryMeta,
+  CountryMeta,
   QuarterFilter,
+  TradeFactRecord,
   computeCountrySummaries,
 } from '../data/marketOverviewData';
-import { COUNTRY_SENTIMENTS } from '../data/sentimentData';
+import { CountrySentimentMetric } from '../data/sentimentData';
 import { DomesticSupplier, SupplierProduct } from '../data/suppliersData';
+import {
+  OrderPlanSaveRequest,
+  SavedOrderRecommendation,
+} from '../services/api';
 import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
 
 type StrategyMode = 'balanced' | 'margin' | 'fast' | 'taste';
 
 interface OrderRecommendationModuleProps {
+  countries: CountryMeta[];
+  categories: CategoryMeta[];
+  tradeFacts: TradeFactRecord[];
+  availableYears: number[];
+  countrySentiments: CountrySentimentMetric[];
   suppliers: DomesticSupplier[];
   products: SupplierProduct[];
   initialCountry?: string;
+  savedRecommendations?: SavedOrderRecommendation[];
+  onSaveOrderPlan?: (payload: OrderPlanSaveRequest) => Promise<void>;
 }
 
 export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps> = ({
+  countries,
+  categories,
+  tradeFacts,
+  availableYears,
+  countrySentiments,
   suppliers,
   products,
   initialCountry = 'US',
+  savedRecommendations = [],
+  onSaveOrderPlan,
 }) => {
   const [targetCountry, setTargetCountry] = useState<string>(initialCountry);
   const [budgetUsd, setBudgetUsd] = useState<number>(60000);
@@ -40,35 +60,43 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
 
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
   const [customQuantities, setCustomQuantities] = useState<Record<string, number>>({});
+  const [savingToDb, setSavingToDb] = useState(false);
+  const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     setTargetCountry(initialCountry);
   }, [initialCountry]);
 
+  const latestYear = availableYears.length > 0 ? availableYears[availableYears.length - 1] : 'all';
+
   const countryMarketSummary = useMemo(() => {
     return computeCountrySummaries({
-      selectedYear: 2025,
+      selectedYear: latestYear,
       selectedQuarter: quarter,
       selectedCategory: 'all',
       selectedCountries: [targetCountry],
+      tradeFacts,
+      countries,
+      categories,
+      availableYears,
     })[0];
-  }, [targetCountry, quarter]);
+  }, [targetCountry, quarter, latestYear, tradeFacts, countries, categories, availableYears]);
 
   const countrySentiment = useMemo(() => {
-    return COUNTRY_SENTIMENTS.find((s) => s.countryCode === targetCountry);
-  }, [targetCountry]);
+    return countrySentiments.find((s) => s.countryCode === targetCountry);
+  }, [targetCountry, countrySentiments]);
 
   const scoredCandidates = useMemo(() => {
     const seasonalFactor = quarter === 'Q4' ? 1.2 : quarter === 'Q3' ? 1.1 : quarter === 'Q1' ? 0.9 : 1.0;
 
     return products
       .map((p) => {
-        const sup = suppliers.find((s) => s.id === p.supplierId)!;
-        const marketFit = p.marketFitByCountry[targetCountry] ?? 75;
-        const sentimentScore = countrySentiment ? countrySentiment.positivePct : 75;
+        const sup = suppliers.find((s) => s.id === p.supplierId);
+        const marketFit = p.marketFitByCountry[targetCountry] ?? 0;
+        const sentimentScore = countrySentiment ? countrySentiment.positivePct : 0;
         const marginPct = ((p.exportRefPriceUsd - p.importCostUsd) / p.exportRefPriceUsd) * 100;
         const speedScore = Math.max(40, 100 - (p.leadTimeDays - 10) * 2.5);
-        const reliability = sup?.reliabilityScore ?? 85;
+        const reliability = sup?.reliabilityScore ?? 0;
 
         let compositeScore = 0;
         if (strategy === 'balanced') {
@@ -83,7 +111,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         }
 
         const score = Math.min(99, Math.round(compositeScore));
-        const category = PRODUCT_CATEGORIES.find((c) => c.id === p.categoryId);
+        const category = categories.find((c) => c.id === p.categoryId);
 
         return {
           product: p,
@@ -96,7 +124,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         };
       })
       .sort((a, b) => b.score - a.score);
-  }, [products, suppliers, targetCountry, quarter, strategy, countrySentiment]);
+  }, [products, suppliers, categories, targetCountry, quarter, strategy, countrySentiment]);
 
   // Allocate budget across top 4 recommended products proportionally to their DSS score
   const recommendedAllocations = useMemo(() => {
@@ -131,7 +159,10 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
 
   const planRows = useMemo(() => {
     return scoredCandidates.map((item) => {
-      const alloc = recommendedAllocations[item.product.id];
+      const alloc = recommendedAllocations[item.product.id] ?? {
+        defaultSelected: false,
+        defaultQty: item.product.moqUnits,
+      };
       const isSelected =
         selectedIds[item.product.id] !== undefined
           ? selectedIds[item.product.id]
@@ -181,7 +212,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
     };
   }, [activePlan, budgetUsd]);
 
-  const targetCountryMeta = COUNTRIES.find((c) => c.code === targetCountry);
+  const targetCountryMeta = countries.find((c) => c.code === targetCountry);
   const topRec = activePlan[0] ?? planRows[0];
 
   const handleExportOrderPlan = () => {
@@ -221,6 +252,41 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
     URL.revokeObjectURL(url);
   };
 
+  const handleSaveToDatabase = async () => {
+    if (!onSaveOrderPlan || activePlan.length === 0) return;
+    setSavingToDb(true);
+    setSaveSuccessMsg(null);
+    try {
+      await onSaveOrderPlan({
+        targetCountry,
+        quarter,
+        budgetUsd,
+        strategy,
+        qualityPackagingNotes:
+          'Gia cố hộp carton 2 lớp và xốp định hình chống sốc theo khuyến nghị AI/NLP.',
+        items: activePlan.map((r) => ({
+          productId: r.product.id,
+          sku: r.product.sku,
+          productName: r.product.name,
+          supplierId: r.product.supplierId,
+          supplierName: r.supplier?.name ?? '',
+          quantity: r.qty,
+          unitCostUsd: r.product.importCostUsd,
+          exportRefPriceUsd: r.product.exportRefPriceUsd,
+          dssScore: r.score,
+          marketFitPct: r.marketFit,
+          marginPct: r.marginPct,
+          leadTimeDays: r.product.leadTimeDays,
+        })),
+      });
+      setSaveSuccessMsg(
+        `Đã lưu ${activePlan.length} đề xuất đặt hàng (${targetCountryMeta?.name ?? targetCountry} - ${quarter}) vào bảng order_recommendations trong PostgreSQL!`
+      );
+    } finally {
+      setSavingToDb(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Decision Parameters Bar */}
@@ -241,7 +307,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
                 onChange={(e) => setTargetCountry(e.target.value)}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
-                {COUNTRIES.map((c) => (
+                {countries.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name}
                   </option>
@@ -300,16 +366,34 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleExportOrderPlan}
-            disabled={activePlan.length === 0}
-            className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Xuất Phiếu Đặt Hàng
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {onSaveOrderPlan && (
+              <button
+                type="button"
+                onClick={handleSaveToDatabase}
+                disabled={activePlan.length === 0 || savingToDb}
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+              >
+                <Database className="h-3.5 w-3.5" />
+                {savingToDb ? 'Đang lưu PostgreSQL...' : 'Lưu Kế Hoạch (PostgreSQL)'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportOrderPlan}
+              disabled={activePlan.length === 0}
+              className="inline-flex h-8.5 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Xuất Phiếu Đặt Hàng
+            </button>
+          </div>
         </div>
+        {saveSuccessMsg && (
+          <div className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+            {saveSuccessMsg}
+          </div>
+        )}
       </section>
 
       {/* Row 1: 4 Order Plan KPIs */}
@@ -317,7 +401,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         <KpiCard
           title="Tổng số lượng đề xuất"
           value={`${planTotals.totalUnits.toLocaleString('en-US')} SP`}
-          subtitle={`Gồm ${activePlan.length} mã sản phẩm từ các làng nghề VN`}
+          subtitle={`Gồm ${activePlan.length} mã sản phẩm từ CSDL PostgreSQL`}
           icon={<PackageCheck className="h-4.5 w-4.5" />}
         />
 
@@ -340,7 +424,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         <KpiCard
           title="Thời gian cung ứng tối đa"
           value={`${planTotals.maxLeadTime} ngày`}
-          subtitle={`Điểm tiềm năng ${targetCountryMeta?.name}: ${countryMarketSummary?.potentialScore ?? 85}/100`}
+          subtitle={`Điểm tiềm năng ${targetCountryMeta?.name ?? targetCountry}: ${countryMarketSummary?.potentialScore ?? 0}/100`}
           icon={<Clock className="h-4.5 w-4.5" />}
         />
       </section>
@@ -351,19 +435,19 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
           <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:items-center">
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
               <Sparkles className="h-3 w-3" />
-              Đề xuất trọng tâm
+              Đề xuất trọng tâm (PostgreSQL)
             </span>
             <p className="tabular-nums">
               Cho kế hoạch xuất khẩu sang{' '}
               <strong className="inline-flex items-center gap-1 text-slate-900">
                 <CountryFlag code={targetCountry} size={13} />
-                {targetCountryMeta?.name} ({quarter})
+                {targetCountryMeta?.name ?? targetCountry} ({quarter})
               </strong>
               , hệ thống ưu tiên đặt{' '}
               <strong className="text-indigo-700">
                 {topRec.qty.toLocaleString('en-US')} SP {topRec.product.name}
               </strong>{' '}
-              từ <strong>{topRec.supplier?.village}</strong> (Điểm DSS:{' '}
+              từ <strong>{topRec.supplier?.name}</strong> (Điểm DSS:{' '}
               <strong>{topRec.score}/100</strong>, khớp thị hiếu{' '}
               <strong>{topRec.marketFit}%</strong>).
             </p>
@@ -378,10 +462,10 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             1. Thị trường & Nhóm SP ưu tiên
           </p>
           <p className="mt-1.5 font-semibold text-slate-900">
-            {targetCountryMeta?.name} • {countryMarketSummary?.topCategory.name}
+            {targetCountryMeta?.name ?? targetCountry} • {countryMarketSummary?.topCategory.name ?? '—'}
           </p>
           <p className="mt-1 leading-relaxed text-slate-500">
-            {targetCountryMeta?.preferredStyle}. Màu sắc ưa chuộng:{' '}
+            Phong cách: {targetCountryMeta?.preferredStyle}. Màu sắc ưa chuộng:{' '}
             {targetCountryMeta?.preferredColors}.
           </p>
         </div>
@@ -391,11 +475,11 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             2. Nhà cung cấp & Năng lực đáp ứng
           </p>
           <p className="mt-1.5 font-semibold text-slate-900">
-            {topRec?.supplier?.name}
+            {topRec?.supplier?.name ?? '—'}
           </p>
           <p className="mt-1 leading-relaxed text-slate-500 tabular-nums">
-            Độ tin cậy {topRec?.supplier?.reliabilityScore}% • Công suất{' '}
-            {topRec?.supplier?.monthlyCapacityUnits.toLocaleString('en-US')} SP/tháng •{' '}
+            Độ tin cậy {topRec?.supplier?.reliabilityScore ?? 0}% • Công suất{' '}
+            {(topRec?.supplier?.monthlyCapacityUnits ?? 0).toLocaleString('en-US')} SP/tháng •{' '}
             {topRec?.supplier?.certifications.join(', ')}.
           </p>
         </div>
@@ -408,11 +492,11 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             Cần kiểm soát đóng gói chống sứt mẻ viền
           </p>
           <p className="mt-1 leading-relaxed text-slate-500 tabular-nums">
-            Mức độ hài lòng hiện tại ở {targetCountryMeta?.name}:{' '}
+            Phản hồi khách hàng tại {targetCountryMeta?.name ?? targetCountry} trong PostgreSQL:{' '}
             <strong className="text-emerald-700">
-              {countrySentiment?.positivePct ?? 75}% Tích cực
+              {countrySentiment?.positivePct ?? 0}% Tích cực
             </strong>{' '}
-            ({countrySentiment?.avgRating.toFixed(2) ?? '4.55'}★).
+            ({countrySentiment?.avgRating.toFixed(2) ?? '0.00'}★ trên {countrySentiment?.totalReviews ?? 0} đánh giá).
           </p>
         </div>
       </section>
@@ -545,6 +629,75 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
           </table>
         </div>
       </section>
+
+      {/* Row 4: Saved Order Recommendations in Database (order_recommendations table) */}
+      {savedRecommendations.length > 0 && (
+        <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
+                Lịch sử Kế hoạch Đặt hàng Đã lưu trong PostgreSQL (`order_recommendations` — {savedRecommendations.length})
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Các đề xuất đã được phê duyệt và lưu trực tiếp vào bảng `order_recommendations` &amp; `fact_supplier_recommendation`
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th className="px-3 py-2">ID</th>
+                  <th className="px-3 py-2">Thị trường & Kỳ</th>
+                  <th className="px-3 py-2">Sản phẩm</th>
+                  <th className="px-3 py-2">Nhà cung cấp</th>
+                  <th className="px-3 py-2 text-center">Điểm DSS</th>
+                  <th className="px-3 py-2 text-right">Số lượng</th>
+                  <th className="px-3 py-2 text-right">Tổng chi phí (USD / VND)</th>
+                  <th className="px-3 py-2 text-right">Thời gian lưu</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {savedRecommendations.slice(0, 10).map((rec) => (
+                  <tr key={rec.recommendationId} className="hover:bg-slate-50/80">
+                    <td className="px-3 py-2 font-mono text-slate-400">
+                      #{rec.recommendationId}
+                    </td>
+                    <td className="px-3 py-2 font-semibold text-slate-800">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CountryFlag code={rec.targetCountryCode} size={14} />
+                        {rec.targetCountryName} ({rec.quarter})
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 font-medium text-slate-900">
+                      {rec.productName}
+                    </td>
+                    <td className="px-3 py-2 text-slate-600">{rec.supplierName}</td>
+                    <td className="px-3 py-2 text-center">
+                      <span className="rounded bg-indigo-50 px-1.5 py-0.5 font-bold text-indigo-700">
+                        {rec.overallMatchingScore}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right font-semibold text-slate-900">
+                      {rec.recommendedOrderQty.toLocaleString('en-US')} SP
+                    </td>
+                    <td className="px-3 py-2 text-right font-semibold text-emerald-700">
+                      ${rec.estimatedTotalCostUsd.toLocaleString('en-US')}
+                      <span className="block text-[10px] font-normal text-slate-400">
+                        {rec.estimatedTotalCostVnd.toLocaleString('en-US')} ₫
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right text-[11px] text-slate-400">
+                      {rec.createdAt}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 };

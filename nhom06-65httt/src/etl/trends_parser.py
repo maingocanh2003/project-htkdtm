@@ -376,7 +376,7 @@ def _locate_header(
         if cols:
             period_col = cols[0]
             keyword_cols = [c for c in cols[1:] if c.strip()]
-            return i, period_col, keyword_cols, data_type_hint
+            return i, period_col, keyword_cols, chart_hint or first_hint
 
     raise ParseError(
         source_id, raw_collection_id, "",

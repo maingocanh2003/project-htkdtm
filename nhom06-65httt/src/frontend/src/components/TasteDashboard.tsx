@@ -11,19 +11,31 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import {
-  COUNTRIES,
-  PRODUCT_CATEGORIES,
+  CategoryMeta,
+  CountryMeta,
   ProductCategoryId,
 } from '../data/marketOverviewData';
 import {
   CeramicPlatform,
-  TASTE_PROFILES,
-  TRENDING_TASTE_COMBOS,
+  CountryTasteProfile,
+  TrendingTasteCombo,
 } from '../data/tasteData';
 import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
 
-export const TasteDashboard: React.FC = () => {
+interface TasteDashboardProps {
+  countries: CountryMeta[];
+  categories: CategoryMeta[];
+  tasteProfiles: CountryTasteProfile[];
+  trendingCombos: TrendingTasteCombo[];
+}
+
+export const TasteDashboard: React.FC<TasteDashboardProps> = ({
+  countries,
+  categories,
+  tasteProfiles,
+  trendingCombos,
+}) => {
   const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
   const [selectedPlatform, setSelectedPlatform] = useState<CeramicPlatform>('all');
@@ -39,23 +51,21 @@ export const TasteDashboard: React.FC = () => {
   };
 
   const activeProfiles = useMemo(() => {
-    const base =
-      selectedCountry === 'all'
-        ? TASTE_PROFILES
-        : TASTE_PROFILES.filter((p) => p.countryCode === selectedCountry);
-    return base;
-  }, [selectedCountry]);
+    return selectedCountry === 'all'
+      ? tasteProfiles
+      : tasteProfiles.filter((p) => p.countryCode === selectedCountry);
+  }, [selectedCountry, tasteProfiles]);
 
-  // Platform weighting multiplier (slight shift when filtering Etsy vs Amazon)
   const platformTilt = (name: string): number => {
+    const low = name.toLowerCase();
     if (selectedPlatform === 'Etsy') {
-      if (name.includes('Thủ công') || name.includes('nghệ thuật') || name.includes('Màu tự nhiên')) {
-        return 1.16;
+      if (low.includes('rustic') || low.includes('handmade') || low.includes('artistic') || low.includes('beige')) {
+        return 1.15;
       }
       return 0.94;
     }
     if (selectedPlatform === 'Amazon') {
-      if (name.includes('Tối giản') || name.includes('Sứ') || name.includes('Stoneware') || name.includes('Tròn')) {
+      if (low.includes('modern') || low.includes('minimalist') || low.includes('porcelain') || low.includes('round')) {
         return 1.12;
       }
       return 0.95;
@@ -65,7 +75,7 @@ export const TasteDashboard: React.FC = () => {
 
   const aggregated = useMemo(() => {
     const aggregateList = (
-      getter: (p: (typeof TASTE_PROFILES)[number]) => {
+      getter: (p: CountryTasteProfile) => {
         name: string;
         sharePct: number;
         growthPct: number;
@@ -128,7 +138,7 @@ export const TasteDashboard: React.FC = () => {
       Math.max(activeProfiles.length, 1);
 
     const avgEtsyShare =
-      activeProfiles.reduce((s, p) => s + p.platformBias.Etsy, 0) /
+      activeProfiles.reduce((s, p) => s + (p.platformBias?.Etsy ?? 0), 0) /
       Math.max(activeProfiles.length, 1);
 
     return {
@@ -144,37 +154,42 @@ export const TasteDashboard: React.FC = () => {
   }, [activeProfiles, selectedPlatform]);
 
   const filteredCombos = useMemo(() => {
-    return TRENDING_TASTE_COMBOS.filter((item) => {
-      const countryOk = selectedCountry === 'all' || item.countryCode === selectedCountry;
-      const catOk = selectedCategory === 'all' || item.categoryId === selectedCategory;
-      return countryOk && catOk;
-    }).sort((a, b) => b.demandGrowthPct - a.demandGrowthPct);
-  }, [selectedCountry, selectedCategory]);
+    return trendingCombos
+      .filter((item) => {
+        const countryOk = selectedCountry === 'all' || item.countryCode === selectedCountry;
+        const catOk = selectedCategory === 'all' || item.categoryId === selectedCategory;
+        return countryOk && catOk;
+      })
+      .sort((a, b) => b.demandGrowthPct - a.demandGrowthPct);
+  }, [selectedCountry, selectedCategory, trendingCombos]);
 
   const topColor = aggregated.colors[0];
   const topStyle = aggregated.styles[0];
   const topMaterial = aggregated.materials[0];
   const topShape = aggregated.shapes[0];
   const topProductType = aggregated.productTypes[0];
+  const topPriceRange = aggregated.priceRanges[0];
 
   const activeCountryMeta =
-    selectedCountry !== 'all' ? COUNTRIES.find((c) => c.code === selectedCountry) : null;
+    selectedCountry !== 'all' ? countries.find((c) => c.code === selectedCountry) : null;
   const activeCountryProfile =
-    selectedCountry !== 'all' ? TASTE_PROFILES.find((p) => p.countryCode === selectedCountry) : null;
+    selectedCountry !== 'all'
+      ? tasteProfiles.find((p) => p.countryCode === selectedCountry)
+      : null;
 
-  // Matrix columns for heatmap
+  // Dynamic matrix columns from real database taste profiles
   const matrixColumns = useMemo(() => {
     if (matrixAttr === 'styles') {
-      return TASTE_PROFILES[0].styles.map((s) => s.name);
+      return aggregated.styles.slice(0, 4).map((s) => s.name);
     }
     if (matrixAttr === 'colors') {
-      return ['Trắng ngà / Kem', 'Màu tự nhiên / Men tro', 'Xanh Cobalt / Biển', 'Nâu đất / Terracotta', 'Màu đa sắc / Họa tiết'];
+      return aggregated.colors.slice(0, 5).map((c) => c.name);
     }
-    return ['Stoneware', 'Sứ (Porcelain)', 'Gốm thủ công'];
-  }, [matrixAttr]);
+    return aggregated.materials.slice(0, 4).map((m) => m.name);
+  }, [matrixAttr, aggregated]);
 
   const getMatrixScore = (countryCode: string, colName: string) => {
-    const profile = TASTE_PROFILES.find((p) => p.countryCode === countryCode);
+    const profile = tasteProfiles.find((p) => p.countryCode === countryCode);
     if (!profile) return 0;
     const list =
       matrixAttr === 'styles'
@@ -183,10 +198,8 @@ export const TasteDashboard: React.FC = () => {
           ? profile.colors
           : profile.materials;
 
-    // Flexible prefix match for standardized column names across countries
-    const keyword = colName.split('/')[0].split('(')[0].trim().toLowerCase();
-    const match = list.find((item) => item.name.toLowerCase().includes(keyword.slice(0, 6)));
-    return match ? match.sharePct : 12;
+    const match = list.find((item) => item.name.toLowerCase() === colName.toLowerCase());
+    return match ? match.sharePct : 0;
   };
 
   return (
@@ -211,8 +224,8 @@ export const TasteDashboard: React.FC = () => {
                 onChange={(e) => setSelectedCountry(e.target.value)}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
-                <option value="all">Tất cả 8 quốc gia</option>
-                {COUNTRIES.map((c) => (
+                <option value="all">Tất cả {countries.length} quốc gia</option>
+                {countries.map((c) => (
                   <option key={c.code} value={c.code}>
                     {c.name} ({c.region})
                   </option>
@@ -230,7 +243,7 @@ export const TasteDashboard: React.FC = () => {
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
                 <option value="all">Tất cả nhóm gốm sứ</option>
-                {PRODUCT_CATEGORIES.map((cat) => (
+                {categories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.shortName}
                   </option>
@@ -285,7 +298,7 @@ export const TasteDashboard: React.FC = () => {
               <span>{topColor?.name.split('/')[0].trim() ?? '—'}</span>
             </span>
           }
-          subtitle={`Chiếm ${topColor?.sharePct ?? 0}% nhu cầu tìm kiếm & mua sắm`}
+          subtitle={`Chiếm ${topColor?.sharePct ?? 0}% sản phẩm gốm sứ trong CSDL`}
           delta={topColor?.growthPct ?? null}
           deltaLabel="tăng trưởng"
           icon={<Palette className="h-4.5 w-4.5" />}
@@ -294,7 +307,7 @@ export const TasteDashboard: React.FC = () => {
         <KpiCard
           title="Phong cách & Chất liệu dẫn đầu"
           value={topStyle?.name.split('(')[0].trim() ?? '—'}
-          subtitle={`Chất liệu chủ lực: ${topMaterial?.name ?? 'Stoneware'} (${topMaterial?.sharePct ?? 0}%)`}
+          subtitle={`Chất liệu chủ lực: ${topMaterial?.name ?? '—'} (${topMaterial?.sharePct ?? 0}%)`}
           delta={topStyle?.growthPct ?? null}
           deltaLabel="xu hướng"
           icon={<TrendingUp className="h-4.5 w-4.5" />}
@@ -303,7 +316,7 @@ export const TasteDashboard: React.FC = () => {
         <KpiCard
           title="Hình dạng & Dòng sản phẩm"
           value={topShape?.name.split('/')[0].trim() ?? '—'}
-          subtitle={`Nhóm nổi bật: ${topProductType?.name ?? 'Bát & Đĩa'} (${topProductType?.sharePct ?? 0}%)`}
+          subtitle={`Nhóm nổi bật: ${topProductType?.name ?? '—'} (${topProductType?.sharePct ?? 0}%)`}
           delta={topShape?.growthPct ?? null}
           deltaLabel="YoY"
           icon={<Shapes className="h-4.5 w-4.5" />}
@@ -322,7 +335,7 @@ export const TasteDashboard: React.FC = () => {
         <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:items-center">
           <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
             <Sparkles className="h-3 w-3" />
-            Key Insight
+            Key Insight (PostgreSQL)
           </span>
           <p className="tabular-nums">
             {activeCountryMeta && activeCountryProfile ? (
@@ -335,9 +348,10 @@ export const TasteDashboard: React.FC = () => {
               </>
             ) : (
               <>
-                Toàn thị trường ghi nhận phong cách <strong className="text-slate-900">Tối giản & Hiện đại</strong> cùng chất liệu{' '}
-                <strong className="text-slate-900">Stoneware</strong> dẫn đầu đà tăng trưởng; phân khúc giá{' '}
-                <strong className="text-indigo-700">$30 – $60</strong> chiếm tỷ trọng cao nhất (trên 41% đơn hàng).
+                Thống kê trực tiếp từ bảng `market_products` trong PostgreSQL ghi nhận phong cách{' '}
+                <strong className="text-slate-900">{topStyle?.name ?? '—'}</strong> ({topStyle?.sharePct ?? 0}%) cùng chất liệu{' '}
+                <strong className="text-slate-900">{topMaterial?.name ?? '—'}</strong> ({topMaterial?.sharePct ?? 0}%) dẫn đầu; phân khúc giá{' '}
+                <strong className="text-indigo-700">{topPriceRange?.name ?? '—'}</strong> chiếm tỷ trọng cao nhất ({topPriceRange?.sharePct ?? 0}%).
               </>
             )}
           </p>
@@ -410,7 +424,7 @@ export const TasteDashboard: React.FC = () => {
                   <div
                     className="h-full rounded-full"
                     style={{
-                      width: `${Math.min(100, item.sharePct * 2)}%`,
+                      width: `${Math.min(100, item.sharePct * 1.4)}%`,
                       backgroundColor: i === 0 ? '#4F46E5' : i === 1 ? '#0284C7' : '#64748B',
                     }}
                   />
@@ -496,7 +510,7 @@ export const TasteDashboard: React.FC = () => {
                   <div className="flex h-16 w-full items-end rounded-md bg-slate-100 p-1">
                     <div
                       className="w-full rounded-t bg-indigo-600"
-                      style={{ height: `${Math.max(16, pr.sharePct * 2)}%` }}
+                      style={{ height: `${Math.max(16, pr.sharePct * 1.6)}%` }}
                     />
                   </div>
                   <span className="text-[10px] font-medium text-slate-500">{pr.name}</span>
@@ -515,7 +529,7 @@ export const TasteDashboard: React.FC = () => {
               Ma trận Thị hiếu theo Quốc gia (Heatmap %)
             </h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              So sánh mức độ ưa chuộng thuộc tính sản phẩm giữa 8 thị trường trọng điểm
+              So sánh mức độ ưa chuộng thuộc tính sản phẩm giữa các thị trường trọng điểm trong PostgreSQL
             </p>
           </div>
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
@@ -555,7 +569,7 @@ export const TasteDashboard: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {COUNTRIES.map((c) => (
+              {countries.map((c) => (
                 <tr
                   key={c.code}
                   onClick={() => setSelectedCountry(c.code === selectedCountry ? 'all' : c.code)}
@@ -574,9 +588,9 @@ export const TasteDashboard: React.FC = () => {
                     const bgClass =
                       val >= 40
                         ? 'bg-indigo-600 text-white font-bold'
-                        : val >= 30
+                        : val >= 20
                           ? 'bg-indigo-100 text-indigo-900 font-semibold'
-                          : val >= 20
+                          : val >= 8
                             ? 'bg-slate-100 text-slate-800 font-medium'
                             : 'bg-slate-50 text-slate-500';
                     return (
@@ -600,10 +614,10 @@ export const TasteDashboard: React.FC = () => {
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
         <div>
           <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-            Tổ hợp Thị hiếu Tăng trưởng & Giảm sức hút
+            Tổ hợp Thị hiếu Sản phẩm Thực tế từ CSDL (`market_products`)
           </h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            Xác định các dòng sản phẩm đang lên hoặc có dấu hiệu bão hòa để định hướng đặt hàng
+            Xác định các tổ hợp thuộc tính phổ biến nhất tại từng thị trường để định hướng đặt hàng
           </p>
         </div>
 
@@ -623,13 +637,13 @@ export const TasteDashboard: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredCombos.map((combo) => {
-                const country = COUNTRIES.find((c) => c.code === combo.countryCode);
+                const country = countries.find((c) => c.code === combo.countryCode);
                 return (
                   <tr key={combo.id} className="hover:bg-slate-50/80">
                     <td className="px-3.5 py-3 font-semibold text-slate-800">
                       <span className="inline-flex items-center gap-2">
                         <CountryFlag code={combo.countryCode} size={18} />
-                        <span>{country?.name}</span>
+                        <span>{country?.name ?? combo.countryCode}</span>
                       </span>
                     </td>
                     <td className="px-3.5 py-3 font-semibold text-slate-900">
