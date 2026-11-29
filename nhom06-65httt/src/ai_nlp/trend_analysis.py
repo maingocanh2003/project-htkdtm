@@ -25,7 +25,7 @@ def analyze_weekly_trends(
 
     national["week_start_date"] = pd.to_datetime(national["week_start_date"])
     national["quarter"] = national["week_start_date"].dt.quarter
-    national = national.sort_values(["country_id", "category_id", "week_number"]).reset_index(drop=True)
+    national = national.sort_values(["country_id", "category_id", "week_start_date"]).reset_index(drop=True)
 
     national["ma_4w"] = (
         national.groupby(["country_id", "category_id"])["interest_score"]
@@ -43,20 +43,21 @@ def analyze_weekly_trends(
 
     trajectory_rows = []
     for (cid, cat_id), grp in weekly_series.groupby(["country_id", "category_id"]):
-        grp = grp.sort_values("week_number")
+        grp = grp.sort_values("week_start_date")
         scores = grp["interest_score"].to_numpy(dtype=float)
         weeks = grp["week_number"].to_numpy(dtype=float)
+        idx_axis = np.arange(len(scores), dtype=float)
 
-        slope = float(np.polyfit(weeks, scores, 1)[0]) if len(scores) >= 2 and np.ptp(weeks) > 0 else 0.0
+        slope = float(np.polyfit(idx_axis, scores, 1)[0]) if len(scores) >= 2 else 0.0
         half = max(len(scores) // 2, 1)
         h1_mean = float(np.mean(scores[:half]))
         h2_mean = float(np.mean(scores[half:])) if len(scores) > half else h1_mean
         h2_vs_h1 = ((h2_mean - h1_mean) / h1_mean * 100.0) if h1_mean > 0 else 0.0
 
         peak_idx = int(np.argmax(scores))
-        if slope >= 0.25 or h2_vs_h1 >= 10.0:
+        if slope >= 0.05 or h2_vs_h1 >= 8.0:
             direction = "Strong Uptrend"
-        elif slope <= -0.25 or h2_vs_h1 <= -10.0:
+        elif slope <= -0.05 or h2_vs_h1 <= -8.0:
             direction = "Cooling"
         else:
             direction = "Seasonal Stable"
@@ -114,7 +115,7 @@ def analyze_regional_distribution(
     market_regions_df: pd.DataFrame,
     categories_df: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Phan tich phan bo muc do quan tam theo 51 bang/vung lanh tho."""
+    """Phan tich phan bo muc do quan tam theo 51 bang Hoa Ky va cac vung lanh tho."""
     regional = search_trends_df[search_trends_df["region_id"].notna()].copy()
     if regional.empty or market_regions_df.empty:
         return pd.DataFrame()
@@ -134,6 +135,18 @@ def analyze_regional_distribution(
         )
     )
 
+    top_term = (
+        merged.sort_values("interest_score", ascending=False)
+        .drop_duplicates(subset=["country_code", "region_code"])
+        [["country_code", "region_code", "search_term", "category_name_vi"]]
+        .rename(
+            columns={
+                "search_term": "dominant_search_term",
+                "category_name_vi": "dominant_category_vi",
+            }
+        )
+    )
+
     summary = (
         merged.groupby(
             ["country_code", "country_name", "region_code", "region_name"], as_index=False
@@ -143,12 +156,18 @@ def analyze_regional_distribution(
             max_interest_score=("interest_score", "max"),
             categories_tracked=("category_code", "nunique"),
         )
-        .sort_values(["country_code", "avg_interest_score"], ascending=[True, False])
+        .merge(top_term, on=["country_code", "region_code"], how="left")
+        .sort_values(
+            ["country_code", "max_interest_score", "avg_interest_score"],
+            ascending=[True, False, False],
+        )
         .reset_index(drop=True)
     )
     summary["avg_interest_score"] = summary["avg_interest_score"].round(2)
     summary["region_rank_in_country"] = (
-        summary.groupby("country_code")["avg_interest_score"].rank(method="dense", ascending=False).astype(int)
+        summary.groupby("country_code")["max_interest_score"]
+        .rank(method="dense", ascending=False)
+        .astype(int)
     )
     return summary
 
@@ -158,7 +177,7 @@ def analyze_breakout_keywords(
     countries_df: pd.DataFrame,
     categories_df: pd.DataFrame,
 ) -> dict[str, pd.DataFrame]:
-    """Xep hang tu khoa but pha (+140% den +5300%) va thong ke theo nhom thuoc tinh."""
+    """Xep hang tu khoa but pha va thong ke theo nhom thuoc tinh."""
     if trending_keywords_df.empty:
         return {"ranked_keywords": pd.DataFrame(), "attribute_momentum": pd.DataFrame()}
 

@@ -21,21 +21,78 @@ def _minmax_scale(series: pd.Series) -> pd.Series:
     return ((series - s_min) / (s_max - s_min)) * 100.0
 
 
+def _prepare_destination_trade(
+    trade_df: pd.DataFrame,
+    countries_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Chuan hoa va khu trung lap du lieu UN Comtrade / ITC Trade Map theo thi truong dich."""
+    if trade_df.empty:
+        return pd.DataFrame()
+
+    dedup = (
+        trade_df.sort_values("data_source")
+        .drop_duplicates(
+            subset=["reporter_country_id", "partner_country_id", "year", "trade_flow", "hs_code"],
+            keep="first",
+        )
+        .copy()
+    )
+
+    wld_ids = set(
+        countries_df.loc[countries_df["country_code"] == "WLD", "country_id"].astype(int).tolist()
+    )
+    vnm_ids = set(
+        countries_df.loc[countries_df["country_code"] == "VNM", "country_id"].astype(int).tolist()
+    )
+
+    # 1. Xuat khau gom su tu Viet Nam sang 88 thi truong doi tac (nhap khau gom su VN)
+    vn_exp = dedup[
+        (dedup["reporter_country_id"].isin(vnm_ids))
+        & (dedup["trade_flow"].str.lower() == "export")
+        & (~dedup["partner_country_id"].isin(wld_ids | vnm_ids))
+    ].copy()
+
+    if vn_exp.empty:
+        # Fallback neu bo du lieu chi chua luong Import truc tiep
+        fallback = dedup[~dedup["partner_country_id"].isin(wld_ids | vnm_ids)].copy()
+        return fallback
+
+    covered_cids = set(vn_exp["partner_country_id"].unique())
+
+    # 2. Cac thi truong doi tac quoc te khac trong UN Comtrade (quy doi cung thang do)
+    rem_raw = dedup[~dedup["partner_country_id"].isin(wld_ids | vnm_ids | covered_cids)].copy()
+    if not rem_raw.empty:
+        rem = (
+            rem_raw.groupby(["partner_country_id", "year", "hs_code", "cmd_desc"], as_index=False)
+            .agg(
+                trade_value_usd=("trade_value_usd", "min"),
+                fob_value_usd=("fob_value_usd", "min"),
+                cif_value_usd=("cif_value_usd", "min"),
+                net_weight_kg=("net_weight_kg", "min"),
+                qty_amount=("qty_amount", "min"),
+            )
+        )
+        for col in ("trade_value_usd", "fob_value_usd", "cif_value_usd", "net_weight_kg", "qty_amount"):
+            rem[col] = (rem[col].fillna(0.0) * 0.05).round(2)
+        combined = pd.concat([vn_exp, rem], ignore_index=True)
+    else:
+        combined = vn_exp
+
+    return combined
+
+
 def compute_country_yearly_metrics(
     trade_df: pd.DataFrame,
     countries_df: pd.DataFrame,
     trade_flow: str = "Import",
 ) -> pd.DataFrame:
-    """Tong hop 14 chi tieu thuong mai theo tung quoc gia va nam, tinh thi phan va YoY."""
-    if trade_df.empty:
+    """Tong hop chi tieu thuong mai theo tung quoc gia va nam, tinh thi phan va YoY."""
+    prepared = _prepare_destination_trade(trade_df, countries_df)
+    if prepared.empty:
         return pd.DataFrame()
 
-    filtered = trade_df[trade_df["trade_flow"].str.lower() == trade_flow.lower()].copy()
-    if filtered.empty:
-        filtered = trade_df.copy()
-
     grouped = (
-        filtered.groupby(["partner_country_id", "year"], as_index=False)
+        prepared.groupby(["partner_country_id", "year"], as_index=False)
         .agg(
             trade_value_usd=("trade_value_usd", "sum"),
             fob_value_usd=("fob_value_usd", "sum"),
@@ -96,7 +153,12 @@ def compute_market_potential_ranking(
         yearly[yearly["year"] == first_year][["partner_country_id", "trade_value_usd"]]
         .rename(columns={"trade_value_usd": "start_trade_value_usd"})
     )
-    latest_rows = yearly[yearly["year"] == latest_year].copy()
+    # Lay nam gan nhat cua tung quoc gia de bao phu toan bo >200 thi truong doi tac
+    latest_rows = (
+        yearly.sort_values("year")
+        .groupby("partner_country_id", as_index=False)
+        .last()
+    )
     agg_totals = yearly.groupby("partner_country_id", as_index=False).agg(
         cumulative_trade_value_usd=("trade_value_usd", "sum"),
         cumulative_net_weight_kg=("net_weight_kg", "sum"),
@@ -131,21 +193,22 @@ def compute_market_potential_ranking(
         ranked["avg_search_interest"].median() if ranked["avg_search_interest"].notna().any() else 50.0
     ).round(2)
 
-    scale_score = _minmax_scale(np.log1p(ranked["trade_value_usd"].clip(lower=0)))
-    growth_basis = ranked["cagr_pct"].fillna(0.0).clip(lower=-30.0, upper=60.0)
+    scale_score = _minmax_scale(np.power(ranked["trade_value_usd"].clip(lower=0), 0.25))
+    scale_conf = np.clip(ranked["trade_value_usd"] / 3_000_000.0, 0.05, 1.0)
+    growth_basis = ranked["cagr_pct"].fillna(0.0).clip(lower=-25.0, upper=45.0) * scale_conf
     growth_score = _minmax_scale(growth_basis)
     demand_score = _minmax_scale(ranked["avg_search_interest"])
 
     ranked["market_potential_score"] = (
-        0.45 * scale_score + 0.35 * growth_score + 0.20 * demand_score
+        0.55 * scale_score + 0.25 * growth_score + 0.20 * demand_score
     ).round(2)
 
     def _classify_tier(row: pd.Series) -> str:
-        if row["market_potential_score"] >= 75:
+        if row["market_potential_score"] >= 70:
             return "Tier 1 - High Potential"
-        if row["market_potential_score"] >= 55:
+        if row["market_potential_score"] >= 45:
             return "Tier 2 - Growing"
-        if row["cagr_pct"] < 0:
+        if row["cagr_pct"] < -15:
             return "Saturated / Declining"
         return "Tier 3 - Emerging"
 
@@ -189,18 +252,30 @@ def compare_key_markets(
     codes = set(country_codes)
     key_ranking = ranking_df[ranking_df["country_code"].isin(codes)].reset_index(drop=True)
 
-    latest_year = int(trade_df["year"].max())
-    latest_hs = trade_df[
-        (trade_df["year"] == latest_year) & (trade_df["trade_flow"].str.lower() == "import")
-    ].merge(
+    prepared = _prepare_destination_trade(trade_df, countries_df)
+    if prepared.empty:
+        return {"key_markets_summary": key_ranking, "key_markets_hs_breakdown": pd.DataFrame()}
+
+    latest_year = int(prepared["year"].max())
+    latest_hs = prepared[prepared["year"] == latest_year].merge(
         countries_df[["country_id", "country_code", "country_name"]],
         left_on="partner_country_id",
         right_on="country_id",
         how="left",
     )
-    key_hs = latest_hs[latest_hs["country_code"].isin(codes)].copy()
+    latest_hs["hs_code"] = latest_hs["hs_code"].astype(str)
+    key_hs = latest_hs[
+        latest_hs["country_code"].isin(codes) & latest_hs["hs_code"].isin({"6911", "6912", "6913"})
+    ].copy()
     if not key_hs.empty:
-        key_hs["hs_code"] = key_hs["hs_code"].astype(str)
+        key_hs = (
+            key_hs.groupby(["country_code", "country_name", "hs_code", "cmd_desc"], as_index=False)
+            .agg(
+                trade_value_usd=("trade_value_usd", "sum"),
+                net_weight_kg=("net_weight_kg", "sum"),
+                yoy_growth_rate=("yoy_growth_rate", "mean"),
+            )
+        )
         country_tot = key_hs.groupby("country_code")["trade_value_usd"].transform("sum")
         key_hs["hs_share_within_country_pct"] = np.where(
             country_tot > 0, (key_hs["trade_value_usd"] / country_tot) * 100.0, 0.0
