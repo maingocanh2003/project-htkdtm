@@ -1,4 +1,4 @@
-"""Ket noi PostgreSQL (OLTP & Star Schema) va nap du lieu benchmark cho phan he AI/NLP."""
+"""Ket noi PostgreSQL (OLTP & Star Schema) va nap bo du lieu thuc te da tich hop (data/integrated)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,9 @@ from typing import Any
 
 import pandas as pd
 
-from .config import SAMPLE_DATA_DIR, DatabaseConfig
+from .aspect_extractor import derive_reference_aspects
+from .config import INTEGRATED_DATA_DIR, DatabaseConfig
+from .sentiment_model import derive_reference_sentiment
 
 try:
     import psycopg2
@@ -31,11 +33,23 @@ class AnalysisDataset:
     market_products: pd.DataFrame
     product_reviews: pd.DataFrame
     customers: pd.DataFrame | None = None
-    source_name: str = "sample"
+    source_name: str = "integrated_etl"
+
+
+def _attach_reference_labels(reviews_df: pd.DataFrame) -> pd.DataFrame:
+    """Bo sung nhan tham chieu true_sentiment va true_aspects tren tap danh gia thuc te phuc vu train/eval."""
+    if reviews_df.empty:
+        return reviews_df
+    df = reviews_df.copy()
+    if "true_sentiment" not in df.columns or not df["true_sentiment"].notna().any():
+        df["true_sentiment"] = derive_reference_sentiment(df)
+    if "true_aspects" not in df.columns or not df["true_aspects"].notna().any():
+        df["true_aspects"] = derive_reference_aspects(df)
+    return df
 
 
 class PostgresConnector:
-    """Quan ly truy van doc tu OLTP va ghi ket qua AI/NLP xuong PostgreSQL."""
+    """Quan ly truy van doc tu OLTP va ghi ket qua AI/NLP xuong PostgreSQL ceramic_bi_db."""
 
     def __init__(self, config: DatabaseConfig | None = None) -> None:
         self.config = config or DatabaseConfig.from_env()
@@ -70,9 +84,15 @@ class PostgresConnector:
         }
         frames: dict[str, pd.DataFrame] = {}
         with self.connect() as conn:
-            for name, sql in queries.items():
-                frames[name] = pd.read_sql_query(sql, conn)
-        return AnalysisDataset(source_name="postgresql", **frames)
+            with conn.cursor() as cur:
+                for name, sql in queries.items():
+                    cur.execute(sql)
+                    cols = [desc[0] for desc in cur.description]
+                    rows = cur.fetchall()
+                    frames[name] = pd.DataFrame(rows, columns=cols)
+        frames["trade_statistics"]["hs_code"] = frames["trade_statistics"]["hs_code"].astype(str)
+        frames["product_reviews"] = _attach_reference_labels(frames["product_reviews"])
+        return AnalysisDataset(source_name="postgresql_ceramic_bi_db", **frames)
 
     def save_review_predictions(self, predictions_df: pd.DataFrame) -> int:
         """Cap nhat cot sentiment_label va sentiment_score vao bang OLTP product_reviews."""
@@ -209,9 +229,12 @@ class PostgresConnector:
         return inserted
 
 
-def load_sample_dataset(sample_dir: Path | None = None) -> AnalysisDataset:
-    """Doc bo du lieu benchmark chuan hoa schema ERD phuc vu train/test va chay doc lap."""
-    folder = sample_dir or SAMPLE_DATA_DIR
+def load_integrated_dataset(integrated_dir: Path | None = None) -> AnalysisDataset:
+    """Doc bo du lieu thuc te da lam sach trong nhom06-65httt/data/integrated/ (35.398 ban ghi)."""
+    folder = integrated_dir or INTEGRATED_DATA_DIR
+    reviews_raw = pd.read_csv(folder / "product_reviews.csv")
+    reviews_labeled = _attach_reference_labels(reviews_raw)
+    customers_path = folder / "customers.csv"
     return AnalysisDataset(
         countries=pd.read_csv(folder / "countries.csv"),
         market_regions=pd.read_csv(folder / "market_regions.csv"),
@@ -222,7 +245,51 @@ def load_sample_dataset(sample_dir: Path | None = None) -> AnalysisDataset:
         search_trends=pd.read_csv(folder / "search_trends.csv", parse_dates=["week_start_date"]),
         trending_keywords=pd.read_csv(folder / "trending_keywords.csv"),
         market_products=pd.read_csv(folder / "market_products.csv"),
-        product_reviews=pd.read_csv(folder / "product_reviews_labeled.csv", parse_dates=["review_date"]),
-        customers=None,
-        source_name="sample_benchmark",
+        product_reviews=reviews_labeled,
+        customers=pd.read_csv(customers_path) if customers_path.exists() else None,
+        source_name="integrated_etl",
     )
+
+
+def save_integrated_predictions(
+    predicted_reviews_df: pd.DataFrame,
+    aspects_df: pd.DataFrame,
+    integrated_dir: Path | None = None,
+) -> dict[str, int]:
+    """Dong bo ket qua AI/NLP (sentiment_label, sentiment_score, review_aspects) vao data/integrated/."""
+    folder = integrated_dir or INTEGRATED_DATA_DIR
+    if not folder.exists():
+        return {}
+
+    oltp_review_cols = [
+        "review_id",
+        "market_product_id",
+        "customer_id",
+        "rating_stars",
+        "review_title",
+        "review_text",
+        "review_date",
+        "sentiment_label",
+        "sentiment_score",
+    ]
+    avail_cols = [c for c in oltp_review_cols if c in predicted_reviews_df.columns]
+    out_reviews = predicted_reviews_df[avail_cols].copy()
+    if "review_date" in out_reviews.columns:
+        out_reviews["review_date"] = pd.to_datetime(out_reviews["review_date"]).dt.strftime("%Y-%m-%d")
+    out_reviews.to_csv(folder / "product_reviews.csv", index=False, encoding="utf-8", lineterminator="\n")
+
+    out_aspects = aspects_df.copy()
+    if "aspect_id" not in out_aspects.columns:
+        out_aspects.insert(0, "aspect_id", range(1, len(out_aspects) + 1))
+    aspect_cols = ["aspect_id", "review_id", "aspect_category", "aspect_sentiment", "extracted_phrase"]
+    out_aspects = out_aspects[[c for c in aspect_cols if c in out_aspects.columns]]
+    out_aspects.to_csv(folder / "review_aspects.csv", index=False, encoding="utf-8", lineterminator="\n")
+
+    return {
+        "integrated_reviews_updated": int(len(out_reviews)),
+        "integrated_aspects_saved": int(len(out_aspects)),
+    }
+
+
+# Alias tuong thich nguoc cho cac script/test goi load_sample_dataset()
+load_sample_dataset = load_integrated_dataset

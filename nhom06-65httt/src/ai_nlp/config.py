@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
-SAMPLE_DATA_DIR = DATA_DIR / "sample_benchmark"
+PROJECT_ROOT = BASE_DIR.parents[1]
+INTEGRATED_DATA_DIR = PROJECT_ROOT / "data" / "integrated"
 MODELS_DIR = BASE_DIR / "models"
 OUTPUTS_DIR = BASE_DIR / "outputs"
 
@@ -29,12 +29,12 @@ ASPECT_CATEGORIES = (
     "Price/Value",
 )
 
-KEY_MARKET_CODES = ("USA", "JPN", "DEU", "FRA", "GBR", "AUS", "CAN", "IND", "CHN", "KOR")
+KEY_MARKET_CODES = ("USA", "GBR", "FRA", "NLD", "AUS", "ITA", "DEU", "JPN", "KOR", "CAN", "IND", "CHN")
 
 PRICE_SEGMENT_BOUNDS = (
-    ("Budget <$20", 0.0, 20.0),
-    ("Mid-range $20-$60", 20.0, 60.0),
-    ("Premium >$60", 60.0, float("inf")),
+    ("Budget (<$20)", 0.0, 20.0),
+    ("Mid-range ($20-$60)", 20.0, 60.0),
+    ("Premium (>$60)", 60.0, float("inf")),
 )
 
 
@@ -83,10 +83,10 @@ def classify_price_segment(price_usd: float) -> str:
     for label, low, high in PRICE_SEGMENT_BOUNDS:
         if low <= price_usd < high:
             return label
-    return "Premium >$60"
+    return "Premium (>$60)"
 
 
 def ensure_directories() -> None:
     """Dam bao cac thu muc luu tru model va ket qua phan tich ton tai."""
-    for folder in (DATA_DIR, SAMPLE_DATA_DIR, MODELS_DIR, OUTPUTS_DIR):
+    for folder in (MODELS_DIR, OUTPUTS_DIR):
         folder.mkdir(parents=True, exist_ok=True)
