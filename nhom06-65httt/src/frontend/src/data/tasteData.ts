@@ -1,524 +1,334 @@
 import { ProductCategoryId } from './marketOverviewData';
 
-export type CeramicPlatform = 'all' | 'Etsy' | 'Amazon';
+export type CeramicPlatform = 'all' | 'Amazon' | 'Etsy';
 
-export interface TasteAttributeScore {
+export interface ProductLineTasteStat {
+  categoryId: Exclude<ProductCategoryId, 'all'>;
   name: string;
+  count: number;
   sharePct: number;
-  growthPct: number;
+  minPrice: number;
+  medianPrice: number;
+  meanPrice: number;
+  p75Price: number;
+  maxPrice: number;
+  avgRating: number;
+  dishwasherSafePct: number;
+  microwaveSafePct: number;
+}
+
+export interface AttributeBreakdownItem {
+  name: string;
+  enLabel: string;
+  count: number;
+  sharePct: number;
+  avgPriceUsd?: number;
+  avgRating?: number;
   swatch?: string;
 }
 
-export interface CountryTasteProfile {
-  countryCode: string;
-  platformBias: { Etsy: number; Amazon: number };
-  avgPriceUsd: number;
-  topProductTypes: { name: string; sharePct: number; growthPct: number }[];
-  colors: TasteAttributeScore[];
-  shapes: TasteAttributeScore[];
-  materials: TasteAttributeScore[];
-  styles: TasteAttributeScore[];
-  priceRanges: { label: string; sharePct: number }[];
-  summaryNote: string;
+export interface PriceSegmentStat {
+  name: string;
+  code: string;
+  count: number;
+  sharePct: number;
+  meanPriceUsd: number;
+  reviewsCount?: number;
 }
 
-export interface TrendingTasteCombo {
-  id: string;
+export interface RegionalTrendMetric {
+  countryCode: string;
+  countryName: string;
+  categoryId: Exclude<ProductCategoryId, 'all'>;
+  categoryName: string;
+  avgScore: number;
+  h2H1GrowthPct: number;
+  trendClass: string;
+  topRegions: string;
+}
+
+export interface BreakoutKeywordItem {
+  rank: number;
   countryCode: string;
   categoryId: Exclude<ProductCategoryId, 'all'>;
-  productType: string;
-  color: string;
-  colorSwatch: string;
-  shape: string;
-  material: string;
-  style: string;
-  avgPriceUsd: number;
-  demandGrowthPct: number;
-  searchScore: number;
-  status: 'rising' | 'steady' | 'cooling';
+  categoryName: string;
+  keyword: string;
+  growthLabel: string;
+  classification: string;
 }
 
-export const TASTE_PROFILES: CountryTasteProfile[] = [
+export const TASTE_DATASET_SUMMARY = {
+  totalProducts: 1693,
+  amazonCount: 1130,
+  etsyCount: 563,
+  totalReviews: 57308,
+  trendsRecords: 9005,
+  totalKeywords: 1247,
+  totalGeoRegions: 235,
+};
+
+export const PRODUCT_LINE_TASTE_STATS: ProductLineTasteStat[] = [
   {
-    countryCode: 'US',
-    platformBias: { Etsy: 44, Amazon: 56 },
-    avgPriceUsd: 38.5,
-    topProductTypes: [
-      { name: 'Bình hoa & Đồ trang trí', sharePct: 31, growthPct: 16.4 },
-      { name: 'Bát & Đĩa ăn tối', sharePct: 27, growthPct: 12.1 },
-      { name: 'Cốc & Ly cà phê', sharePct: 24, growthPct: 14.8 },
-      { name: 'Bộ ấm trà', sharePct: 18, growthPct: 7.5 },
-    ],
-    colors: [
-      { name: 'Trắng ngà / Kem', sharePct: 32, growthPct: 11.2, swatch: '#F5F5F0' },
-      { name: 'Màu đa sắc / Họa tiết', sharePct: 26, growthPct: 15.8, swatch: '#4F46E5' },
-      { name: 'Xanh Cobalt / Biển', sharePct: 20, growthPct: 13.4, swatch: '#1D4ED8' },
-      { name: 'Nâu đất / Terracotta', sharePct: 14, growthPct: 18.1, swatch: '#C2410C' },
-      { name: 'Màu tự nhiên / Men tro', sharePct: 8, growthPct: 9.2, swatch: '#A8A29E' },
-    ],
-    shapes: [
-      { name: 'Tròn cổ điển', sharePct: 44, growthPct: 9.8 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 26, growthPct: 17.5 },
-      { name: 'Oval / Bầu dục', sharePct: 17, growthPct: 11.2 },
-      { name: 'Vuông / Góc cạnh', sharePct: 13, growthPct: 6.4 },
-    ],
-    materials: [
-      { name: 'Stoneware (Gốm sành)', sharePct: 45, growthPct: 16.2 },
-      { name: 'Sứ (Porcelain)', sharePct: 34, growthPct: 10.5 },
-      { name: 'Gốm đất nung / Thủ công', sharePct: 21, growthPct: 13.8 },
-    ],
-    styles: [
-      { name: 'Hiện đại', sharePct: 36, growthPct: 15.4 },
-      { name: 'Tối giản', sharePct: 29, growthPct: 14.1 },
-      { name: 'Thủ công (Handmade)', sharePct: 23, growthPct: 16.9 },
-      { name: 'Truyền thống', sharePct: 12, growthPct: 4.8 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 34 },
-      { label: '$30 – $60', sharePct: 42 },
-      { label: '$60 – $100', sharePct: 17 },
-      { label: '> $100', sharePct: 7 },
-    ],
-    summaryNote:
-      'Người tiêu dùng Mỹ ưa chuộng đồ trang trí và đồ gia dụng có màu sắc đa dạng, thiết kế hiện đại; chất liệu Stoneware tăng trưởng mạnh trên cả Amazon và Etsy.',
+    categoryId: 'MUG_CUP',
+    name: 'Ly cốc sứ',
+    count: 652,
+    sharePct: 38.51,
+    minPrice: 0.99,
+    medianPrice: 18.86,
+    meanPrice: 29.84,
+    p75Price: 26.68,
+    maxPrice: 671.55,
+    avgRating: 4.33,
+    dishwasherSafePct: 10.43,
+    microwaveSafePct: 8.28,
   },
   {
-    countryCode: 'JP',
-    platformBias: { Etsy: 31, Amazon: 69 },
-    avgPriceUsd: 42.0,
-    topProductTypes: [
-      { name: 'Bộ ấm chén & Trà đạo', sharePct: 36, growthPct: 12.6 },
-      { name: 'Bát & Đĩa ăn hằng ngày', sharePct: 34, growthPct: 10.9 },
-      { name: 'Cốc gốm thủ công', sharePct: 19, growthPct: 8.4 },
-      { name: 'Bình hoa Ikebana', sharePct: 11, growthPct: 6.7 },
-    ],
-    colors: [
-      { name: 'Màu tự nhiên / Men tro', sharePct: 38, growthPct: 13.5, swatch: '#A8A29E' },
-      { name: 'Trắng sứ thanh nhã', sharePct: 29, growthPct: 8.9, swatch: '#F8FAFC' },
-      { name: 'Nâu đất / Men hỏa biến', sharePct: 19, growthPct: 11.4, swatch: '#78350F' },
-      { name: 'Xanh lam nhạt / Rêu', sharePct: 10, growthPct: 7.2, swatch: '#0F766E' },
-      { name: 'Màu đa sắc', sharePct: 4, growthPct: 2.1, swatch: '#4F46E5' },
-    ],
-    shapes: [
-      { name: 'Tròn bất đối xứng nhẹ', sharePct: 48, growthPct: 11.8 },
-      { name: 'Oval / Đĩa dài', sharePct: 24, growthPct: 9.5 },
-      { name: 'Vuông khay Nhật', sharePct: 18, growthPct: 7.1 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 10, growthPct: 8.2 },
-    ],
-    materials: [
-      { name: 'Sứ cao cấp (Porcelain)', sharePct: 46, growthPct: 10.1 },
-      { name: 'Gốm mộc thủ công', sharePct: 32, growthPct: 11.7 },
-      { name: 'Stoneware', sharePct: 22, growthPct: 9.4 },
-    ],
-    styles: [
-      { name: 'Tối giản (Wabi-sabi)', sharePct: 44, growthPct: 13.2 },
-      { name: 'Thủ công', sharePct: 27, growthPct: 10.6 },
-      { name: 'Truyền thống', sharePct: 19, growthPct: 6.2 },
-      { name: 'Hiện đại', sharePct: 10, growthPct: 7.5 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 26 },
-      { label: '$30 – $60', sharePct: 45 },
-      { label: '$60 – $100', sharePct: 21 },
-      { label: '> $100', sharePct: 8 },
-    ],
-    summaryNote:
-      'Thị trường Nhật Bản ưu tiên bộ ấm chén và bát đĩa theo phong cách tối giản, màu tự nhiên, men tinh xảo và kích thước đồng bộ.',
+    categoryId: 'TEA_SET',
+    name: 'Bộ ấm chén',
+    count: 537,
+    sharePct: 31.72,
+    minPrice: 2.8,
+    medianPrice: 18.51,
+    meanPrice: 25.6,
+    p75Price: 27.95,
+    maxPrice: 287.0,
+    avgRating: 4.21,
+    dishwasherSafePct: 10.99,
+    microwaveSafePct: 12.29,
   },
   {
-    countryCode: 'DE',
-    platformBias: { Etsy: 35, Amazon: 65 },
-    avgPriceUsd: 35.8,
-    topProductTypes: [
-      { name: 'Bát & Đĩa gia dụng', sharePct: 38, growthPct: 11.2 },
-      { name: 'Cốc & Ly chịu nhiệt', sharePct: 28, growthPct: 9.8 },
-      { name: 'Đồ trang trí tối giản', sharePct: 21, growthPct: 8.9 },
-      { name: 'Ấm trà & Bình nước', sharePct: 13, growthPct: 6.1 },
-    ],
-    colors: [
-      { name: 'Trắng tinh / Xám đá', sharePct: 42, growthPct: 10.2, swatch: '#E2E8F0' },
-      { name: 'Xanh dương nhạt / Slate', sharePct: 24, growthPct: 11.5, swatch: '#0284C7' },
-      { name: 'Màu tự nhiên', sharePct: 18, growthPct: 9.4, swatch: '#A8A29E' },
-      { name: 'Nâu đất', sharePct: 10, growthPct: 7.8, swatch: '#92400E' },
-      { name: 'Màu đa sắc', sharePct: 6, growthPct: 3.4, swatch: '#4F46E5' },
-    ],
-    shapes: [
-      { name: 'Tròn chuẩn công năng', sharePct: 52, growthPct: 9.7 },
-      { name: 'Vuông / Chữ nhật xếp gọn', sharePct: 24, growthPct: 10.4 },
-      { name: 'Oval', sharePct: 16, growthPct: 7.3 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 8, growthPct: 5.1 },
-    ],
-    materials: [
-      { name: 'Sứ bền cao cấp', sharePct: 49, growthPct: 9.9 },
-      { name: 'Stoneware (an toàn máy rửa bát)', sharePct: 38, growthPct: 12.8 },
-      { name: 'Gốm đất nung', sharePct: 13, growthPct: 5.4 },
-    ],
-    styles: [
-      { name: 'Tối giản & Ứng dụng cao', sharePct: 43, growthPct: 11.5 },
-      { name: 'Hiện đại', sharePct: 34, growthPct: 10.2 },
-      { name: 'Thủ công', sharePct: 14, growthPct: 8.6 },
-      { name: 'Truyền thống', sharePct: 9, growthPct: 3.1 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 38 },
-      { label: '$30 – $60', sharePct: 41 },
-      { label: '$60 – $100', sharePct: 15 },
-      { label: '> $100', sharePct: 6 },
-    ],
-    summaryNote:
-      'Khách hàng Đức đề cao thiết kế đơn giản, tính ứng dụng cao (dùng được với máy rửa bát, lò vi sóng) và màu trắng/xám thanh lịch.',
+    categoryId: 'VASE_DECOR',
+    name: 'Lọ hoa mỹ nghệ',
+    count: 292,
+    sharePct: 17.25,
+    minPrice: 4.39,
+    medianPrice: 22.99,
+    meanPrice: 31.39,
+    p75Price: 37.99,
+    maxPrice: 238.99,
+    avgRating: 4.17,
+    dishwasherSafePct: 0.0,
+    microwaveSafePct: 1.03,
   },
   {
-    countryCode: 'FR',
-    platformBias: { Etsy: 52, Amazon: 48 },
-    avgPriceUsd: 44.2,
-    topProductTypes: [
-      { name: 'Bình hoa & Đồ trang trí', sharePct: 36, growthPct: 13.7 },
-      { name: 'Đĩa & Khay phục vụ', sharePct: 29, growthPct: 10.1 },
-      { name: 'Đồ thủ công mỹ nghệ', sharePct: 21, growthPct: 14.2 },
-      { name: 'Cốc & Ấm trà', sharePct: 14, growthPct: 7.8 },
-    ],
-    colors: [
-      { name: 'Trắng kem / Men rạn', sharePct: 31, growthPct: 10.8, swatch: '#FEFCE8' },
-      { name: 'Xanh Olive / Lam cổ', sharePct: 26, growthPct: 13.9, swatch: '#0D9488' },
-      { name: 'Màu tự nhiên / Vàng đất', sharePct: 22, growthPct: 12.1, swatch: '#D97706' },
-      { name: 'Màu đa sắc nghệ thuật', sharePct: 14, growthPct: 11.4, swatch: '#4F46E5' },
-      { name: 'Nâu trầm', sharePct: 7, growthPct: 5.5, swatch: '#78350F' },
-    ],
-    shapes: [
-      { name: 'Hình dáng nghệ thuật', sharePct: 35, growthPct: 14.9 },
-      { name: 'Tròn mềm mại', sharePct: 34, growthPct: 8.6 },
-      { name: 'Oval cổ điển', sharePct: 22, growthPct: 10.2 },
-      { name: 'Vuông', sharePct: 9, growthPct: 4.5 },
-    ],
-    materials: [
-      { name: 'Gốm men thủ công', sharePct: 41, growthPct: 13.4 },
-      { name: 'Sứ nghệ thuật', sharePct: 34, growthPct: 9.8 },
-      { name: 'Stoneware', sharePct: 25, growthPct: 11.2 },
-    ],
-    styles: [
-      { name: 'Thủ công (Artisan)', sharePct: 39, growthPct: 14.5 },
-      { name: 'Truyền thống châu Âu', sharePct: 26, growthPct: 8.1 },
-      { name: 'Hiện đại', sharePct: 20, growthPct: 10.4 },
-      { name: 'Tối giản', sharePct: 15, growthPct: 9.7 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 24 },
-      { label: '$30 – $60', sharePct: 40 },
-      { label: '$60 – $100', sharePct: 26 },
-      { label: '> $100', sharePct: 10 },
-    ],
-    summaryNote:
-      'Người tiêu dùng Pháp có xu hướng chi trả cao hơn cho dòng bình hoa, đồ trang trí thủ công giàu tính nghệ thuật trên Etsy.',
-  },
-  {
-    countryCode: 'GB',
-    platformBias: { Etsy: 41, Amazon: 59 },
-    avgPriceUsd: 36.4,
-    topProductTypes: [
-      { name: 'Bộ ấm trà & Tách trà', sharePct: 35, growthPct: 10.4 },
-      { name: 'Bát đĩa bàn ăn', sharePct: 31, growthPct: 8.7 },
-      { name: 'Chậu gốm & Đồ trang trí', sharePct: 22, growthPct: 11.2 },
-      { name: 'Cốc sứ in họa tiết', sharePct: 12, growthPct: 6.9 },
-    ],
-    colors: [
-      { name: 'Trắng sứ', sharePct: 34, growthPct: 8.4, swatch: '#F8FAFC' },
-      { name: 'Xanh lam cổ điển', sharePct: 28, growthPct: 11.1, swatch: '#1D4ED8' },
-      { name: 'Pastel / Kem', sharePct: 20, growthPct: 10.5, swatch: '#E0E7FF' },
-      { name: 'Màu tự nhiên', sharePct: 12, growthPct: 7.9, swatch: '#A8A29E' },
-      { name: 'Nâu', sharePct: 6, growthPct: 4.8, swatch: '#92400E' },
-    ],
-    shapes: [
-      { name: 'Tròn truyền thống', sharePct: 49, growthPct: 8.9 },
-      { name: 'Oval', sharePct: 22, growthPct: 8.1 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 17, growthPct: 10.8 },
-      { name: 'Vuông', sharePct: 12, growthPct: 5.4 },
-    ],
-    materials: [
-      { name: 'Sứ (Bone China / Porcelain)', sharePct: 52, growthPct: 9.6 },
-      { name: 'Stoneware', sharePct: 31, growthPct: 11.4 },
-      { name: 'Gốm đất nung', sharePct: 17, growthPct: 7.2 },
-    ],
-    styles: [
-      { name: 'Truyền thống pha hiện đại', sharePct: 36, growthPct: 9.2 },
-      { name: 'Hiện đại', sharePct: 27, growthPct: 10.3 },
-      { name: 'Thủ công', sharePct: 22, growthPct: 10.9 },
-      { name: 'Tối giản', sharePct: 15, growthPct: 7.6 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 35 },
-      { label: '$30 – $60', sharePct: 43 },
-      { label: '$60 – $100', sharePct: 16 },
-      { label: '> $100', sharePct: 6 },
-    ],
-    summaryNote:
-      'Thị trường Anh duy trì nhu cầu ổn định đối với bộ ấm chén trà chiều chất liệu sứ trắng và họa tiết xanh lam cổ điển.',
-  },
-  {
-    countryCode: 'KR',
-    platformBias: { Etsy: 29, Amazon: 71 },
-    avgPriceUsd: 33.9,
-    topProductTypes: [
-      { name: 'Bát đĩa bàn ăn tối giản', sharePct: 36, growthPct: 18.9 },
-      { name: 'Cốc cà phê decor tại gia', sharePct: 30, growthPct: 19.6 },
-      { name: 'Bình hoa dáng lạ', sharePct: 23, growthPct: 17.2 },
-      { name: 'Bộ ấm trà', sharePct: 11, growthPct: 11.4 },
-    ],
-    colors: [
-      { name: 'Trắng sữa / Be mờ', sharePct: 43, growthPct: 20.1, swatch: '#F5F5DC' },
-      { name: 'Pastel / Xanh mint', sharePct: 24, growthPct: 18.4, swatch: '#99F6E4' },
-      { name: 'Màu tự nhiên / Chấm đá', sharePct: 19, growthPct: 17.6, swatch: '#CBD5E1' },
-      { name: 'Nâu ấm', sharePct: 9, growthPct: 12.2, swatch: '#9A3412' },
-      { name: 'Màu đa sắc', sharePct: 5, growthPct: 9.8, swatch: '#4F46E5' },
-    ],
-    shapes: [
-      { name: 'Tròn viền lượn / Bất đối xứng', sharePct: 41, growthPct: 19.2 },
-      { name: 'Oval mềm', sharePct: 27, growthPct: 17.8 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 21, growthPct: 18.5 },
-      { name: 'Vuông bo góc', sharePct: 11, growthPct: 12.1 },
-    ],
-    materials: [
-      { name: 'Stoneware men mờ', sharePct: 47, growthPct: 19.4 },
-      { name: 'Sứ trắng nhẹ', sharePct: 36, growthPct: 15.8 },
-      { name: 'Gốm thủ công', sharePct: 17, growthPct: 14.3 },
-    ],
-    styles: [
-      { name: 'Tối giản trẻ trung', sharePct: 46, growthPct: 20.4 },
-      { name: 'Hiện đại', sharePct: 32, growthPct: 17.2 },
-      { name: 'Thủ công', sharePct: 16, growthPct: 15.1 },
-      { name: 'Truyền thống', sharePct: 6, growthPct: 6.4 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 45 },
-      { label: '$30 – $60', sharePct: 39 },
-      { label: '$60 – $100', sharePct: 12 },
-      { label: '> $100', sharePct: 4 },
-    ],
-    summaryNote:
-      'Hàn Quốc tăng trưởng nhanh nhất ở phân khúc cốc và bát đĩa men mờ tone be/pastel phục vụ xu hướng Home Café.',
-  },
-  {
-    countryCode: 'AU',
-    platformBias: { Etsy: 46, Amazon: 54 },
-    avgPriceUsd: 37.2,
-    topProductTypes: [
-      { name: 'Chậu gốm & Đồ trang trí', sharePct: 35, growthPct: 16.5 },
-      { name: 'Bát & Đĩa Stoneware', sharePct: 32, growthPct: 14.8 },
-      { name: 'Cốc & Ly gốm', sharePct: 21, growthPct: 13.9 },
-      { name: 'Thủ công mỹ nghệ', sharePct: 12, growthPct: 11.5 },
-    ],
-    colors: [
-      { name: 'Nâu đất / Terracotta', sharePct: 31, growthPct: 16.8, swatch: '#C2410C' },
-      { name: 'Màu tự nhiên / Cát biển', sharePct: 28, growthPct: 15.4, swatch: '#D6D3D1' },
-      { name: 'Xanh biển / Teal', sharePct: 21, growthPct: 14.9, swatch: '#0D9488' },
-      { name: 'Trắng kem', sharePct: 14, growthPct: 11.2, swatch: '#F8FAFC' },
-      { name: 'Màu đa sắc', sharePct: 6, growthPct: 8.7, swatch: '#4F46E5' },
-    ],
-    shapes: [
-      { name: 'Tròn tự nhiên', sharePct: 45, growthPct: 14.6 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 26, growthPct: 16.1 },
-      { name: 'Oval', sharePct: 18, growthPct: 12.8 },
-      { name: 'Vuông', sharePct: 11, growthPct: 9.2 },
-    ],
-    materials: [
-      { name: 'Stoneware bền thời tiết', sharePct: 44, growthPct: 16.3 },
-      { name: 'Gốm đất nung', sharePct: 33, growthPct: 15.2 },
-      { name: 'Sứ', sharePct: 23, growthPct: 11.4 },
-    ],
-    styles: [
-      { name: 'Thủ công & Bền vững', sharePct: 35, growthPct: 16.4 },
-      { name: 'Hiện đại', sharePct: 31, growthPct: 14.7 },
-      { name: 'Tối giản', sharePct: 24, growthPct: 13.9 },
-      { name: 'Truyền thống', sharePct: 10, growthPct: 6.8 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 33 },
-      { label: '$30 – $60', sharePct: 43 },
-      { label: '$60 – $100', sharePct: 18 },
-      { label: '> $100', sharePct: 6 },
-    ],
-    summaryNote:
-      'Người tiêu dùng Úc chuộng chất liệu tự nhiên, gam màu đất nung/xanh biển cho đồ trang trí sân vườn và bàn ăn gia đình.',
-  },
-  {
-    countryCode: 'CA',
-    platformBias: { Etsy: 43, Amazon: 57 },
-    avgPriceUsd: 35.1,
-    topProductTypes: [
-      { name: 'Bát đĩa sử dụng hằng ngày', sharePct: 37, growthPct: 12.2 },
-      { name: 'Cốc gốm giữ nhiệt', sharePct: 27, growthPct: 11.6 },
-      { name: 'Đồ trang trí nội thất', sharePct: 23, growthPct: 12.8 },
-      { name: 'Sản phẩm thủ công', sharePct: 13, growthPct: 9.9 },
-    ],
-    colors: [
-      { name: 'Trắng / Kem ấm', sharePct: 35, growthPct: 10.9, swatch: '#F5F5F0' },
-      { name: 'Xanh rừng / Teal', sharePct: 23, growthPct: 12.7, swatch: '#0F766E' },
-      { name: 'Nâu gỗ / Đất', sharePct: 21, growthPct: 11.8, swatch: '#78350F' },
-      { name: 'Màu tự nhiên', sharePct: 14, growthPct: 10.1, swatch: '#A8A29E' },
-      { name: 'Màu đa sắc', sharePct: 7, growthPct: 6.5, swatch: '#4F46E5' },
-    ],
-    shapes: [
-      { name: 'Tròn cổ điển', sharePct: 48, growthPct: 11.2 },
-      { name: 'Oval', sharePct: 21, growthPct: 10.4 },
-      { name: 'Hình dáng nghệ thuật', sharePct: 18, growthPct: 12.9 },
-      { name: 'Vuông', sharePct: 13, growthPct: 8.1 },
-    ],
-    materials: [
-      { name: 'Stoneware', sharePct: 46, growthPct: 12.9 },
-      { name: 'Sứ', sharePct: 34, growthPct: 10.3 },
-      { name: 'Gốm thủ công', sharePct: 20, growthPct: 11.1 },
-    ],
-    styles: [
-      { name: 'Hiện đại ấm cúng', sharePct: 34, growthPct: 12.1 },
-      { name: 'Tối giản', sharePct: 29, growthPct: 11.5 },
-      { name: 'Thủ công', sharePct: 25, growthPct: 12.4 },
-      { name: 'Truyền thống', sharePct: 12, growthPct: 6.2 },
-    ],
-    priceRanges: [
-      { label: '$15 – $30', sharePct: 37 },
-      { label: '$30 – $60', sharePct: 42 },
-      { label: '$60 – $100', sharePct: 15 },
-      { label: '> $100', sharePct: 6 },
-    ],
-    summaryNote:
-      'Canada chuộng sản phẩm gốm sứ đa năng dùng hằng ngày, chất liệu Stoneware giữ nhiệt tốt với tông màu ấm.',
+    categoryId: 'DINNERWARE',
+    name: 'Bát đĩa bàn ăn',
+    count: 212,
+    sharePct: 12.52,
+    minPrice: 0.29,
+    medianPrice: 22.99,
+    meanPrice: 48.76,
+    p75Price: 39.99,
+    maxPrice: 1999.0,
+    avgRating: 4.3,
+    dishwasherSafePct: 19.34,
+    microwaveSafePct: 14.62,
   },
 ];
 
-export const TRENDING_TASTE_COMBOS: TrendingTasteCombo[] = [
+export const TASTE_COLORS: AttributeBreakdownItem[] = [
+  { name: 'Trắng', enLabel: 'White', count: 630, sharePct: 37.21, avgPriceUsd: 29.65, swatch: '#F8FAFC' },
+  { name: 'Kem / Ngà tự nhiên', enLabel: 'Natural Beige', count: 192, sharePct: 11.34, avgRating: 4.29, swatch: '#F5F5DC' },
+  { name: 'Xanh Cobalt', enLabel: 'Cobalt Blue', count: 145, sharePct: 8.56, avgPriceUsd: 38.77, swatch: '#1D4ED8' },
+  { name: 'Đen', enLabel: 'Black', count: 138, sharePct: 8.15, avgRating: 4.43, swatch: '#1E293B' },
+  { name: 'Đỏ', enLabel: 'Red', count: 138, sharePct: 8.15, swatch: '#DC2626' },
+  { name: 'Nâu đất', enLabel: 'Brown', count: 130, sharePct: 7.68, swatch: '#78350F' },
+  { name: 'Xanh men ngọc', enLabel: 'Celadon Green', count: 112, sharePct: 6.62, avgRating: 4.4, swatch: '#0D9488' },
+];
+
+export const TASTE_SHAPES: AttributeBreakdownItem[] = [
+  { name: 'Tròn truyền thống', enLabel: 'Round', count: 1460, sharePct: 86.24, avgPriceUsd: 32.14 },
+  { name: 'Nghệ thuật tự nhiên', enLabel: 'Organic Artistic', count: 191, sharePct: 11.28, avgRating: 4.56 },
+  { name: 'Vuông', enLabel: 'Square', count: 28, sharePct: 1.65, avgPriceUsd: 50.77 },
+  { name: 'Bầu dục', enLabel: 'Oval', count: 14, sharePct: 0.83 },
+];
+
+export const TASTE_MATERIALS: AttributeBreakdownItem[] = [
+  { name: 'Sứ (Porcelain)', enLabel: 'Porcelain', count: 1606, sharePct: 94.86, avgPriceUsd: 30.98 },
+  { name: 'Gốm đất nung (Earthenware)', enLabel: 'Earthenware', count: 52, sharePct: 3.07 },
+  { name: 'Gốm sành (Stoneware)', enLabel: 'Stoneware', count: 29, sharePct: 1.71, avgPriceUsd: 46.09 },
+  { name: 'Sứ xương (Bone China)', enLabel: 'Bone China', count: 5, sharePct: 0.3, avgPriceUsd: 82.99, avgRating: 4.55 },
+];
+
+export const TASTE_STYLES: AttributeBreakdownItem[] = [
+  { name: 'Hiện đại', enLabel: 'Modern', count: 1166, sharePct: 68.87 },
+  { name: 'Thủ công mộc mạc', enLabel: 'Handmade Rustic', count: 338, sharePct: 19.96, avgPriceUsd: 35.8, avgRating: 4.46 },
+  { name: 'Truyền thống', enLabel: 'Traditional', count: 110, sharePct: 6.5, avgRating: 4.46 },
+  { name: 'Tối giản', enLabel: 'Minimalist', count: 79, sharePct: 4.67, avgRating: 4.32 },
+];
+
+export const TASTE_PRICE_SEGMENTS: PriceSegmentStat[] = [
+  { name: 'Phổ thông', code: 'Budget (<$20)', count: 922, sharePct: 54.46, meanPriceUsd: 13.38 },
+  { name: 'Trung cấp', code: 'Mid-range ($20–$60)', count: 647, sharePct: 38.22, meanPriceUsd: 32.16, reviewsCount: 32584 },
+  { name: 'Cao cấp', code: 'Premium (>$60)', count: 124, sharePct: 7.32, meanPriceUsd: 157.76 },
+];
+
+export const REGIONAL_TREND_METRICS: RegionalTrendMetric[] = [
   {
-    id: 'tc-1',
-    countryCode: 'US',
-    categoryId: 'decor',
-    productType: 'Bình hoa gốm dáng hữu cơ',
-    color: 'Trắng ngà / Men mờ',
-    colorSwatch: '#F5F5F0',
-    shape: 'Hình dáng nghệ thuật',
-    material: 'Stoneware',
-    style: 'Hiện đại',
-    avgPriceUsd: 42.5,
-    demandGrowthPct: 19.4,
-    searchScore: 91,
-    status: 'rising',
+    countryCode: 'IND',
+    countryName: 'Ấn Độ',
+    categoryId: 'DINNERWARE',
+    categoryName: 'Bát đĩa bàn ăn (ceramic)',
+    avgScore: 28.37,
+    h2H1GrowthPct: 32.18,
+    trendClass: 'Strong Uptrend',
+    topRegions: '36 bang theo dõi',
   },
   {
-    id: 'tc-2',
-    countryCode: 'JP',
-    categoryId: 'tableware',
-    productType: 'Bộ ấm chén men tro tự nhiên',
-    color: 'Màu tự nhiên / Men tro',
-    colorSwatch: '#A8A29E',
-    shape: 'Tròn thủ công',
-    material: 'Gốm mộc / Sứ',
-    style: 'Tối giản',
-    avgPriceUsd: 54.0,
-    demandGrowthPct: 14.8,
-    searchScore: 86,
-    status: 'rising',
+    countryCode: 'USA',
+    countryName: 'Hoa Kỳ',
+    categoryId: 'DINNERWARE',
+    categoryName: 'Bát đĩa bàn ăn (ceramic)',
+    avgScore: 23.79,
+    h2H1GrowthPct: 48.91,
+    trendClass: 'Strong Uptrend',
+    topRegions: 'Hawaii (49), Wyoming (49)',
   },
   {
-    id: 'tc-3',
-    countryCode: 'KR',
-    categoryId: 'household',
-    productType: 'Set cốc & đĩa tráng miệng Home Café',
-    color: 'Be mờ / Pastel',
-    colorSwatch: '#F5F5DC',
-    shape: 'Oval viền lượn',
-    material: 'Stoneware',
-    style: 'Tối giản',
-    avgPriceUsd: 28.9,
-    demandGrowthPct: 22.1,
-    searchScore: 94,
-    status: 'rising',
+    countryCode: 'JPN',
+    countryName: 'Nhật Bản',
+    categoryId: 'DINNERWARE',
+    categoryName: 'Bát đĩa bàn ăn (ceramic)',
+    avgScore: 20.1,
+    h2H1GrowthPct: 195.98,
+    trendClass: 'Strong Uptrend',
+    topRegions: '47 tỉnh thành',
   },
   {
-    id: 'tc-4',
-    countryCode: 'DE',
-    categoryId: 'household',
-    productType: 'Bộ bát đĩa xếp gọn chịu nhiệt',
-    color: 'Trắng tinh / Xám đá',
-    colorSwatch: '#E2E8F0',
-    shape: 'Tròn chuẩn',
-    material: 'Sứ cao cấp',
-    style: 'Tối giản',
-    avgPriceUsd: 46.0,
-    demandGrowthPct: 11.7,
-    searchScore: 79,
-    status: 'steady',
+    countryCode: 'USA',
+    countryName: 'Hoa Kỳ',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (pottery)',
+    avgScore: 18.4,
+    h2H1GrowthPct: 14.2,
+    trendClass: 'Seasonal Stable',
+    topRegions: 'Connecticut (58), Vermont (57), Maine (56)',
   },
   {
-    id: 'tc-5',
-    countryCode: 'FR',
-    categoryId: 'artisan',
-    productType: 'Đĩa trang trí vẽ tay Địa Trung Hải',
-    color: 'Xanh Olive / Men rạn',
-    colorSwatch: '#0D9488',
-    shape: 'Hình dáng nghệ thuật',
-    material: 'Gốm thủ công',
-    style: 'Thủ công',
-    avgPriceUsd: 58.0,
-    demandGrowthPct: 16.2,
-    searchScore: 83,
-    status: 'rising',
+    countryCode: 'FRA',
+    countryName: 'Pháp',
+    categoryId: 'DINNERWARE',
+    categoryName: 'Bát đĩa bàn ăn (ceramic)',
+    avgScore: 13.87,
+    h2H1GrowthPct: 78.95,
+    trendClass: 'Strong Uptrend',
+    topRegions: 'Champagne-Ardenne (63), Franche-Comté (63)',
   },
   {
-    id: 'tc-6',
-    countryCode: 'AU',
-    categoryId: 'decor',
-    productType: 'Chậu gốm Terracotta sân vườn',
-    color: 'Nâu đất nung',
-    colorSwatch: '#C2410C',
-    shape: 'Tròn cổ điển',
-    material: 'Gốm đất nung',
-    style: 'Thủ công',
-    avgPriceUsd: 39.0,
-    demandGrowthPct: 17.5,
-    searchScore: 84,
-    status: 'rising',
+    countryCode: 'DEU',
+    countryName: 'Đức',
+    categoryId: 'DINNERWARE',
+    categoryName: 'Bát đĩa bàn ăn (ceramic)',
+    avgScore: 12.14,
+    h2H1GrowthPct: 108.17,
+    trendClass: 'Strong Uptrend',
+    topRegions: 'Thuringia (60), Hesse (59), Lower Saxony (56)',
   },
   {
-    id: 'tc-7',
-    countryCode: 'GB',
-    categoryId: 'tableware',
-    productType: 'Bộ ấm tách trà hoa lam cổ điển',
-    color: 'Xanh lam / Trắng sứ',
-    colorSwatch: '#1D4ED8',
-    shape: 'Tròn truyền thống',
-    material: 'Sứ',
-    style: 'Truyền thống',
-    avgPriceUsd: 49.5,
-    demandGrowthPct: 9.2,
-    searchScore: 75,
-    status: 'steady',
+    countryCode: 'JPN',
+    countryName: 'Nhật Bản',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (pottery)',
+    avgScore: 10.31,
+    h2H1GrowthPct: 106.78,
+    trendClass: 'Strong Uptrend',
+    topRegions: '47 tỉnh thành',
   },
   {
-    id: 'tc-8',
-    countryCode: 'CA',
-    categoryId: 'household',
-    productType: 'Cốc gốm giữ nhiệt tay cầm rộng',
-    color: 'Xanh rừng / Nâu ấm',
-    colorSwatch: '#0F766E',
-    shape: 'Tròn cổ điển',
-    material: 'Stoneware',
-    style: 'Hiện đại',
-    avgPriceUsd: 26.5,
-    demandGrowthPct: 13.1,
-    searchScore: 78,
-    status: 'steady',
+    countryCode: 'JPN',
+    countryName: 'Nhật Bản',
+    categoryId: 'TEA_SET',
+    categoryName: 'Bộ ấm chén (porcelain)',
+    avgScore: 7.88,
+    h2H1GrowthPct: 112.74,
+    trendClass: 'Strong Uptrend',
+    topRegions: '47 tỉnh thành',
   },
   {
-    id: 'tc-9',
-    countryCode: 'US',
-    categoryId: 'household',
-    productType: 'Bộ đĩa vuông họa tiết men bóng dày',
-    color: 'Màu đa sắc cổ',
-    colorSwatch: '#64748B',
-    shape: 'Vuông',
-    material: 'Sứ nặng',
-    style: 'Truyền thống',
-    avgPriceUsd: 34.0,
-    demandGrowthPct: -3.8,
-    searchScore: 54,
-    status: 'cooling',
+    countryCode: 'USA',
+    countryName: 'Hoa Kỳ',
+    categoryId: 'TEA_SET',
+    categoryName: 'Bộ ấm chén (porcelain)',
+    avgScore: 7.73,
+    h2H1GrowthPct: 18.8,
+    trendClass: 'Strong Uptrend',
+    topRegions: '51 bang/đặc khu',
+  },
+  {
+    countryCode: 'FRA',
+    countryName: 'Pháp',
+    categoryId: 'TEA_SET',
+    categoryName: 'Bộ ấm chén (porcelain)',
+    avgScore: 3.42,
+    h2H1GrowthPct: 85.71,
+    trendClass: 'Strong Uptrend',
+    topRegions: '22 vùng',
+  },
+  {
+    countryCode: 'DEU',
+    countryName: 'Đức',
+    categoryId: 'TEA_SET',
+    categoryName: 'Bộ ấm chén (porcelain)',
+    avgScore: 3.37,
+    h2H1GrowthPct: 111.54,
+    trendClass: 'Strong Uptrend',
+    topRegions: '16 bang',
+  },
+];
+
+export const BREAKOUT_KEYWORDS: BreakoutKeywordItem[] = [
+  {
+    rank: 1,
+    countryCode: 'DEU',
+    categoryId: 'TEA_SET',
+    categoryName: 'Bộ ấm chén (TEA_SET)',
+    keyword: 'prestige porcelain kindred',
+    growthLabel: '+5,000%',
+    classification: 'Breakout',
+  },
+  {
+    rank: 2,
+    countryCode: 'USA',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (VASE_DECOR)',
+    keyword: 'north face online ceramics',
+    growthLabel: '+5,000%',
+    classification: 'Breakout',
+  },
+  {
+    rank: 3,
+    countryCode: 'USA',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (VASE_DECOR)',
+    keyword: 'freestyle ceramics and tufting',
+    growthLabel: '+5,000%',
+    classification: 'Breakout',
+  },
+  {
+    rank: 4,
+    countryCode: 'USA',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (VASE_DECOR)',
+    keyword: 'turnagain ceramics',
+    growthLabel: '+5,000%',
+    classification: 'Breakout',
+  },
+  {
+    rank: 5,
+    countryCode: 'DEU',
+    categoryId: 'MUG_CUP',
+    categoryName: 'Ly cốc sứ (MUG_CUP)',
+    keyword: 'vancasso stoneware',
+    growthLabel: '+5,000%',
+    classification: 'Breakout',
+  },
+  {
+    rank: 6,
+    countryCode: 'IND',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (VASE_DECOR)',
+    keyword: 'ama ceramics pvt ltd',
+    growthLabel: '+5,000%',
+    classification: 'Breakout',
   },
 ];

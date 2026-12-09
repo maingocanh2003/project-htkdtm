@@ -15,7 +15,7 @@ import {
   QuarterFilter,
   computeCountrySummaries,
 } from '../data/marketOverviewData';
-import { COUNTRY_SENTIMENTS } from '../data/sentimentData';
+import { SENTIMENT_DATASET_SUMMARY } from '../data/sentimentData';
 import { DomesticSupplier, SupplierProduct } from '../data/suppliersData';
 import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
@@ -31,7 +31,7 @@ interface OrderRecommendationModuleProps {
 export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps> = ({
   suppliers,
   products,
-  initialCountry = 'US',
+  initialCountry = 'USA',
 }) => {
   const [targetCountry, setTargetCountry] = useState<string>(initialCountry);
   const [budgetUsd, setBudgetUsd] = useState<number>(60000);
@@ -47,16 +47,12 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
 
   const countryMarketSummary = useMemo(() => {
     return computeCountrySummaries({
-      selectedYear: 2025,
+      selectedYear: 2023,
       selectedQuarter: quarter,
       selectedCategory: 'all',
       selectedCountries: [targetCountry],
     })[0];
   }, [targetCountry, quarter]);
-
-  const countrySentiment = useMemo(() => {
-    return COUNTRY_SENTIMENTS.find((s) => s.countryCode === targetCountry);
-  }, [targetCountry]);
 
   const scoredCandidates = useMemo(() => {
     const seasonalFactor = quarter === 'Q4' ? 1.2 : quarter === 'Q3' ? 1.1 : quarter === 'Q1' ? 0.9 : 1.0;
@@ -65,7 +61,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
       .map((p) => {
         const sup = suppliers.find((s) => s.id === p.supplierId)!;
         const marketFit = p.marketFitByCountry[targetCountry] ?? 75;
-        const sentimentScore = countrySentiment ? countrySentiment.positivePct : 75;
+        const sentimentScore = SENTIMENT_DATASET_SUMMARY.positivePct;
         const marginPct = ((p.exportRefPriceUsd - p.importCostUsd) / p.exportRefPriceUsd) * 100;
         const speedScore = Math.max(40, 100 - (p.leadTimeDays - 10) * 2.5);
         const reliability = sup?.reliabilityScore ?? 85;
@@ -96,7 +92,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         };
       })
       .sort((a, b) => b.score - a.score);
-  }, [products, suppliers, targetCountry, quarter, strategy, countrySentiment]);
+  }, [products, suppliers, targetCountry, quarter, strategy]);
 
   // Allocate budget across top 4 recommended products proportionally to their DSS score
   const recommendedAllocations = useMemo(() => {
@@ -408,11 +404,8 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             Cần kiểm soát đóng gói chống sứt mẻ viền
           </p>
           <p className="mt-1 leading-relaxed text-slate-500 tabular-nums">
-            Mức độ hài lòng hiện tại ở {targetCountryMeta?.name}:{' '}
-            <strong className="text-emerald-700">
-              {countrySentiment?.positivePct ?? 75}% Tích cực
-            </strong>{' '}
-            ({countrySentiment?.avgRating.toFixed(2) ?? '4.55'}★).
+            Dữ liệu 1,186 đánh giá ({SENTIMENT_DATASET_SUMMARY.positivePct}% Tích cực,{' '}
+            {SENTIMENT_DATASET_SUMMARY.avgRating}★) cảnh báo 71.95% phàn nàn vỡ khi giao Ly cốc & 71.88% ở Bát đĩa.
           </p>
         </div>
       </section>

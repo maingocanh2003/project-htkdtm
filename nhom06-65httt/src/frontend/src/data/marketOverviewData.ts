@@ -1,9 +1,9 @@
 export type ProductCategoryId =
   | 'all'
-  | 'household'
-  | 'decor'
-  | 'tableware'
-  | 'artisan';
+  | 'DINNERWARE'
+  | 'MUG_CUP'
+  | 'TEA_SET'
+  | 'VASE_DECOR';
 
 export type QuarterFilter = 'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4';
 
@@ -29,6 +29,7 @@ export interface CountryMeta {
   preferredColors: string;
   tariffNote: string;
   vnAdvantage: string;
+  tierLabel: 'Tier 1 - High Potential' | 'Tier 2 - Growing';
 }
 
 export interface TradeFactRecord {
@@ -36,10 +37,10 @@ export interface TradeFactRecord {
   quarter: Exclude<QuarterFilter, 'all'>;
   countryCode: string;
   categoryId: Exclude<ProductCategoryId, 'all'>;
-  importValueUsdM: number; // Triệu USD
-  importVolumeTons: number; // Tấn
-  searchInterestIndex: number; // Google Trends 0 - 100
-  vietnamSharePct: number; // Thị phần gốm sứ VN (%)
+  importValueUsdM: number; // Triệu USD (Kim ngạch XK gốm sứ VN sang thị trường)
+  importVolumeTons: number; // Tấn ước tính
+  searchInterestIndex: number; // Google Trends score
+  vietnamSharePct: number; // Thị phần XK gốm sứ VN (%)
   avgUnitPriceUsdKg: number; // Đơn giá bình quân USD/kg
 }
 
@@ -54,37 +55,37 @@ export interface CompetitorShare {
 
 export const PRODUCT_CATEGORIES: CategoryMeta[] = [
   {
-    id: 'household',
-    name: 'Đồ gia dụng gốm sứ',
-    shortName: 'Đồ gia dụng',
+    id: 'DINNERWARE',
+    name: 'Bát đĩa bàn ăn',
+    shortName: 'Bát đĩa bàn ăn',
     hsCode: 'HS 6912',
     color: '#4F46E5',
     bgSoft: 'bg-indigo-50',
     textColor: 'text-indigo-700',
   },
   {
-    id: 'decor',
-    name: 'Đồ trang trí & Nội thất',
-    shortName: 'Đồ trang trí',
-    hsCode: 'HS 6913',
+    id: 'MUG_CUP',
+    name: 'Ly cốc sứ',
+    shortName: 'Ly cốc sứ',
+    hsCode: 'HS 6911',
     color: '#0284C7',
     bgSoft: 'bg-sky-50',
     textColor: 'text-sky-700',
   },
   {
-    id: 'tableware',
-    name: 'Bộ ấm chén & Bát đĩa',
-    shortName: 'Ấm chén & Bát đĩa',
+    id: 'TEA_SET',
+    name: 'Bộ ấm chén',
+    shortName: 'Bộ ấm chén',
     hsCode: 'HS 6911',
     color: '#0D9488',
     bgSoft: 'bg-teal-50',
     textColor: 'text-teal-700',
   },
   {
-    id: 'artisan',
-    name: 'Thủ công mỹ nghệ',
-    shortName: 'Thủ công mỹ nghệ',
-    hsCode: 'HS 6914',
+    id: 'VASE_DECOR',
+    name: 'Lọ hoa mỹ nghệ',
+    shortName: 'Lọ hoa mỹ nghệ',
+    hsCode: 'HS 6913',
     color: '#64748B',
     bgSoft: 'bg-slate-100',
     textColor: 'text-slate-700',
@@ -93,98 +94,154 @@ export const PRODUCT_CATEGORIES: CategoryMeta[] = [
 
 export const COUNTRIES: CountryMeta[] = [
   {
-    code: 'US',
-    name: 'Mỹ',
+    code: 'USA',
+    name: 'Hoa Kỳ',
     region: 'Bắc Mỹ',
-    flag: '🇺🇸',
+    flag: 'USA',
     color: '#4338CA',
-    preferredStyle: 'Hiện đại, đa sắc, tối giản Bắc Âu',
-    preferredColors: 'Trắng ngà, Xanh cobalt, Terracotta',
-    tariffNote: 'Thuế MFN ~4.5%–9.8%, cơ hội dịch chuyển chuỗi cung ứng ngoài TQ',
-    vnAdvantage: 'Lợi thế chi phí & mẫu mã thủ công Bát Tràng / Bình Dương',
+    preferredStyle: 'Hiện đại (68.9%), Thủ công mộc mạc (20.0%)',
+    preferredColors: 'Trắng (37.2%), Kem tự nhiên (11.3%), Xanh Cobalt (8.6%)',
+    tariffNote: 'Tổng NK gốm sứ toàn cầu $2.02 tỷ USD (2023); lũy kế NK từ VN 2019–2023 đạt $366.56M',
+    vnAdvantage: 'Thị trường số 1 tuyệt đối (35.60% thị phần XK gốm sứ VN), Google Trends 13.93',
+    tierLabel: 'Tier 1 - High Potential',
   },
   {
-    code: 'JP',
-    name: 'Nhật Bản',
+    code: 'IND',
+    name: 'Ấn Độ',
     region: 'Châu Á',
-    flag: '🇯🇵',
+    flag: 'IND',
     color: '#4F46E5',
-    preferredStyle: 'Tối giản (Wabi-sabi), tinh xảo, men tự nhiên',
-    preferredColors: 'Men tro, Nâu đất, Trắng sứ, Xanh rêu',
-    tariffNote: 'Hiệp định VJEPA & CPTPP: thuế nhập khẩu gốm sứ 0%',
-    vnAdvantage: 'Thị phần VN cao hàng đầu, tiêu chuẩn chất lượng đồng bộ',
+    preferredStyle: 'Hiện đại, Bát đĩa bàn ăn (ceramic)',
+    preferredColors: 'Trắng, Kem, Họa tiết hiện đại',
+    tariffNote: 'CAGR 2019–2023 đạt +47.62%/năm — thị trường tăng trưởng nhanh nhất',
+    vnAdvantage: 'Điểm tìm kiếm Bát đĩa bàn ăn dẫn đầu (28.37, tăng +32.18% H2/H1)',
+    tierLabel: 'Tier 2 - Growing',
   },
   {
-    code: 'DE',
-    name: 'Đức',
-    region: 'Châu Âu',
-    flag: '🇩🇪',
-    color: '#6366F1',
-    preferredStyle: 'Thiết kế đơn giản, bền bỉ, tính ứng dụng cao',
-    preferredColors: 'Trắng tinh, Xám đá, Xanh dương nhạt',
-    tariffNote: 'EVFTA xóa bỏ dần thuế quan về 0%, yêu cầu chứng nhận an toàn chì/cadimi',
-    vnAdvantage: 'Đáp ứng tốt phân khúc trung-cao cấp, thân thiện môi trường',
-  },
-  {
-    code: 'FR',
-    name: 'Pháp',
-    region: 'Châu Âu',
-    flag: '🇫🇷',
-    color: '#0284C7',
-    preferredStyle: 'Nghệ thuật, thủ công tinh tế, phong cách Địa Trung Hải',
-    preferredColors: 'Kem, Xanh olive, Vàng đất, Men rạn',
-    tariffNote: 'EVFTA ưu đãi thuế 0% với C/O EUR.1',
-    vnAdvantage: 'Dòng bình hoa & đồ trang trí thủ công được đánh giá cao',
-  },
-  {
-    code: 'GB',
+    code: 'GBR',
     name: 'Anh',
     region: 'Châu Âu',
-    flag: '🇬🇧',
-    color: '#0D9488',
-    preferredStyle: 'Cổ điển pha hiện đại, bộ trà & đồ bàn ăn',
-    preferredColors: 'Trắng sứ, Xanh lam cổ điển, Pastel',
+    flag: 'GBR',
+    color: '#6366F1',
+    preferredStyle: 'Truyền thống pha Hiện đại, Bộ ấm trà & Bát đĩa',
+    preferredColors: 'Trắng sứ, Xanh lam cổ điển',
     tariffNote: 'UKVFTA miễn giảm thuế quan cho gốm sứ xuất xứ Việt Nam',
-    vnAdvantage: 'Nhu cầu ổn định cho bộ ấm chén và chậu trang trí sân vườn',
+    vnAdvantage: 'Thị trường lớn thứ 2 (9.56% thị phần, $15.34M năm 2023)',
+    tierLabel: 'Tier 2 - Growing',
   },
   {
-    code: 'KR',
+    code: 'ITA',
+    name: 'Ý',
+    region: 'Châu Âu',
+    flag: 'ITA',
+    color: '#0284C7',
+    preferredStyle: 'Nghệ thuật, Lọ hoa & Đĩa trang trí',
+    preferredColors: 'Trắng kem, Men rạn, Xanh Cobalt',
+    tariffNote: 'EVFTA ưu đãi thuế 0% với C/O EUR.1',
+    vnAdvantage: 'Kim ngạch $9.07M (5.65% thị phần), điểm tiềm năng 52.53',
+    tierLabel: 'Tier 2 - Growing',
+  },
+  {
+    code: 'KOR',
     name: 'Hàn Quốc',
     region: 'Châu Á',
-    flag: '🇰🇷',
-    color: '#38BDF8',
-    preferredStyle: 'Tối giản trẻ trung, gốm bàn ăn & phụ kiện decor',
-    preferredColors: 'Be, Trắng sữa, Pastel, Men mờ',
-    tariffNote: 'VKFTA & RCEP hỗ trợ thuế suất ưu đãi 0%–2%',
-    vnAdvantage: 'Tốc độ tăng trưởng nhanh nhất châu Á nhờ xu hướng decor tại gia',
+    flag: 'KOR',
+    color: '#0D9488',
+    preferredStyle: 'Tối giản trẻ trung, Ly cốc & Bát đĩa Home Café',
+    preferredColors: 'Be mờ, Trắng sữa, Pastel',
+    tariffNote: 'VKFTA & RCEP thuế suất ưu đãi 0%–2%',
+    vnAdvantage: 'Tăng trưởng dương mạnh (+9.65% CAGR 2019–2023), $3.19M năm 2023',
+    tierLabel: 'Tier 2 - Growing',
   },
   {
-    code: 'AU',
+    code: 'NLD',
+    name: 'Hà Lan',
+    region: 'Châu Âu',
+    flag: 'NLD',
+    color: '#38BDF8',
+    preferredStyle: 'Hiện đại, Tối giản Bắc Âu',
+    preferredColors: 'Trắng tinh, Xám đá, Xanh lam',
+    tariffNote: 'Cửa ngõ phân phối EU qua cảng Rotterdam, EVFTA 0%',
+    vnAdvantage: 'Kim ngạch lớn ($11.98M, chiếm 7.46% thị phần XK VN)',
+    tierLabel: 'Tier 2 - Growing',
+  },
+  {
+    code: 'AUS',
     name: 'Úc',
     region: 'Châu Đại Dương',
-    flag: '🇦🇺',
-    color: '#64748B',
-    preferredStyle: 'Tự nhiên, bền vững, đồ trang trí ngoài trời & gia dụng',
-    preferredColors: 'Đất nung, Xanh biển, Trắng kem',
+    flag: 'AUS',
+    color: '#14B8A6',
+    preferredStyle: 'Thủ công bền vững, Đồ trang trí & Gia dụng',
+    preferredColors: 'Đất nung, Màu tự nhiên, Xanh biển',
     tariffNote: 'AANZFTA & CPTPP: thuế suất nhập khẩu 0%',
-    vnAdvantage: 'Chậu gốm ngoài trời & đồ gia dụng tăng trưởng mạnh',
+    vnAdvantage: 'Kim ngạch $9.52M (5.93% thị phần), điểm tiềm năng 49.85',
+    tierLabel: 'Tier 2 - Growing',
   },
   {
-    code: 'CA',
-    name: 'Canada',
-    region: 'Bắc Mỹ',
-    flag: '🇨🇦',
+    code: 'DNK',
+    name: 'Đan Mạch',
+    region: 'Châu Âu',
+    flag: 'DNK',
+    color: '#64748B',
+    preferredStyle: 'Tối giản Bắc Âu (Scandinavian)',
+    preferredColors: 'Trắng, Kem, Xám nhạt',
+    tariffNote: 'EVFTA ưu đãi 0%, yêu cầu tiêu chuẩn an toàn chì/cadimi',
+    vnAdvantage: 'Duy trì tăng trưởng dương +1.56% CAGR ($4.02M năm 2023)',
+    tierLabel: 'Tier 2 - Growing',
+  },
+  {
+    code: 'CHN',
+    name: 'Trung Quốc',
+    region: 'Châu Á',
+    flag: 'CHN',
     color: '#94A3B8',
-    preferredStyle: 'Ấm cúng, thủ công, đa năng sử dụng hàng ngày',
-    preferredColors: 'Trắng, Nâu gỗ, Xanh rừng',
-    tariffNote: 'CPTPP hưởng ưu đãi thuế 0% khi đáp ứng quy tắc xuất xứ',
-    vnAdvantage: 'Tăng trưởng ổn định nhờ mở rộng kênh bán lẻ trực tuyến',
+    preferredStyle: 'Thủ công mỹ nghệ, Bộ ấm chén cao cấp',
+    preferredColors: 'Men ngọc, Men rạn, Nâu đất',
+    tariffNote: 'ACFTA ưu đãi thuế, nhu cầu dòng gốm thủ công đặc thù',
+    vnAdvantage: 'CAGR +15.40%/năm, kim ngạch $1.78M năm 2023',
+    tierLabel: 'Tier 2 - Growing',
+  },
+  {
+    code: 'FRA',
+    name: 'Pháp',
+    region: 'Châu Âu',
+    flag: 'FRA',
+    color: '#818CF8',
+    preferredStyle: 'Thủ công nghệ thuật, Bát đĩa & Lọ hoa',
+    preferredColors: 'Trắng kem, Xanh Olive, Men rạn',
+    tariffNote: 'EVFTA thuế 0%, Google Trends Bát đĩa tăng +78.95% (H2/H1)',
+    vnAdvantage: 'Kim ngạch $12.66M (7.89% thị phần), CAGR dương +1.68%',
+    tierLabel: 'Tier 2 - Growing',
+  },
+  {
+    code: 'JPN',
+    name: 'Nhật Bản',
+    region: 'Châu Á',
+    flag: 'JPN',
+    color: '#0F766E',
+    preferredStyle: 'Tối giản (Wabi-sabi), Bộ ấm chén & Bát đĩa',
+    preferredColors: 'Men tro tự nhiên, Trắng sứ',
+    tariffNote: 'VJEPA & CPTPP: thuế nhập khẩu 0%',
+    vnAdvantage: 'Trends Bát đĩa tăng +195.98%, Ấm chén +112.74%, Lọ hoa +106.78%',
+    tierLabel: 'Tier 2 - Growing',
+  },
+  {
+    code: 'ESP',
+    name: 'Tây Ban Nha',
+    region: 'Châu Âu',
+    flag: 'ESP',
+    color: '#475569',
+    preferredStyle: 'Hiện đại, Đồ gia dụng & Trang trí',
+    preferredColors: 'Trắng, Terracotta, Xanh Cobalt',
+    tariffNote: 'EVFTA thuế 0%, tăng trưởng ổn định hậu COVID-19',
+    vnAdvantage: 'Kim ngạch $2.87M năm 2023, CAGR +4.18%/năm',
+    tierLabel: 'Tier 2 - Growing',
   },
 ];
 
 export const COMPETITOR_SHARES: CompetitorShare[] = [
   {
-    countryCode: 'US',
+    countryCode: 'USA',
     origins: [
       { name: 'Trung Quốc', sharePct: 46.2, color: '#64748B' },
       { name: 'Mexico & EU', sharePct: 21.8, color: '#94A3B8' },
@@ -194,37 +251,7 @@ export const COMPETITOR_SHARES: CompetitorShare[] = [
     ],
   },
   {
-    countryCode: 'JP',
-    origins: [
-      { name: 'Trung Quốc', sharePct: 41.5, color: '#64748B' },
-      { name: 'Việt Nam', sharePct: 22.6, color: '#4F46E5' },
-      { name: 'Thái Lan', sharePct: 14.3, color: '#0D9488' },
-      { name: 'EU & Anh', sharePct: 10.2, color: '#94A3B8' },
-      { name: 'Khác', sharePct: 11.4, color: '#CBD5E1' },
-    ],
-  },
-  {
-    countryCode: 'DE',
-    origins: [
-      { name: 'Nội khối EU (Bồ Đào Nha/Ý)', sharePct: 44.0, color: '#94A3B8' },
-      { name: 'Trung Quốc', sharePct: 33.8, color: '#64748B' },
-      { name: 'Việt Nam', sharePct: 9.4, color: '#4F46E5' },
-      { name: 'Thái Lan', sharePct: 5.2, color: '#0D9488' },
-      { name: 'Khác', sharePct: 7.6, color: '#CBD5E1' },
-    ],
-  },
-  {
-    countryCode: 'FR',
-    origins: [
-      { name: 'Nội khối EU (Ý/TBN/BĐN)', sharePct: 48.5, color: '#94A3B8' },
-      { name: 'Trung Quốc', sharePct: 28.4, color: '#64748B' },
-      { name: 'Việt Nam', sharePct: 8.9, color: '#4F46E5' },
-      { name: 'Thái Lan', sharePct: 4.8, color: '#0D9488' },
-      { name: 'Khác', sharePct: 9.4, color: '#CBD5E1' },
-    ],
-  },
-  {
-    countryCode: 'GB',
+    countryCode: 'GBR',
     origins: [
       { name: 'Trung Quốc', sharePct: 42.1, color: '#64748B' },
       { name: 'EU (BĐN/Đức)', sharePct: 29.5, color: '#94A3B8' },
@@ -234,7 +261,17 @@ export const COMPETITOR_SHARES: CompetitorShare[] = [
     ],
   },
   {
-    countryCode: 'KR',
+    countryCode: 'FRA',
+    origins: [
+      { name: 'Nội khối EU (Ý/TBN/BĐN)', sharePct: 48.5, color: '#94A3B8' },
+      { name: 'Trung Quốc', sharePct: 28.4, color: '#64748B' },
+      { name: 'Việt Nam', sharePct: 8.9, color: '#4F46E5' },
+      { name: 'Thái Lan', sharePct: 4.8, color: '#0D9488' },
+      { name: 'Khác', sharePct: 9.4, color: '#CBD5E1' },
+    ],
+  },
+  {
+    countryCode: 'KOR',
     origins: [
       { name: 'Trung Quốc', sharePct: 49.0, color: '#64748B' },
       { name: 'Nhật Bản & EU', sharePct: 20.5, color: '#94A3B8' },
@@ -244,7 +281,7 @@ export const COMPETITOR_SHARES: CompetitorShare[] = [
     ],
   },
   {
-    countryCode: 'AU',
+    countryCode: 'AUS',
     origins: [
       { name: 'Trung Quốc', sharePct: 44.8, color: '#64748B' },
       { name: 'Việt Nam', sharePct: 16.5, color: '#4F46E5' },
@@ -254,94 +291,137 @@ export const COMPETITOR_SHARES: CompetitorShare[] = [
     ],
   },
   {
-    countryCode: 'CA',
+    countryCode: 'JPN',
     origins: [
-      { name: 'Trung Quốc', sharePct: 43.2, color: '#64748B' },
-      { name: 'Mỹ & EU', sharePct: 28.1, color: '#94A3B8' },
-      { name: 'Việt Nam', sharePct: 12.1, color: '#4F46E5' },
-      { name: 'Thái Lan', sharePct: 6.9, color: '#0D9488' },
-      { name: 'Khác', sharePct: 9.7, color: '#CBD5E1' },
+      { name: 'Trung Quốc', sharePct: 41.5, color: '#64748B' },
+      { name: 'Việt Nam', sharePct: 22.6, color: '#4F46E5' },
+      { name: 'Thái Lan', sharePct: 14.3, color: '#0D9488' },
+      { name: 'EU & Anh', sharePct: 10.2, color: '#94A3B8' },
+      { name: 'Khác', sharePct: 11.4, color: '#CBD5E1' },
     ],
   },
 ];
 
-export const AVAILABLE_YEARS = [2021, 2022, 2023, 2024, 2025] as const;
+export const AVAILABLE_YEARS = [2019, 2020, 2021, 2022, 2023] as const;
 
-// Base 2021 annual values (Million USD) & category splits & annual growth rates by country
-// Reflects realistic UN Comtrade / ITC Trade Map scale for ceramic tableware, decor & craft imports
 interface CountryBaseline {
-  base2021UsdM: number;
-  annualGrowthRates: Record<number, number>; // multiplier vs previous year
+  val2023UsdM: number; // Exact 2023 value from report
+  reportedShare2023Pct: number; // Exact 2023 share (%) in report
+  cagr1923Pct: number; // Exact CAGR 2019-2023 (%)
+  searchScore: number; // Exact Google Trends average score
+  potentialScore: number; // Exact market_potential_score
   categoryWeights: Record<Exclude<ProductCategoryId, 'all'>, number>;
-  baseSearchIndex: number;
-  baseVnSharePct: number;
   unitPriceUsdKg: number;
 }
 
 const COUNTRY_BASELINES: Record<string, CountryBaseline> = {
-  US: {
-    base2021UsdM: 760,
-    annualGrowthRates: { 2021: 1, 2022: 1.092, 2023: 1.045, 2024: 1.118, 2025: 1.134 },
-    categoryWeights: { household: 0.36, decor: 0.31, tableware: 0.21, artisan: 0.12 },
-    baseSearchIndex: 82,
-    baseVnSharePct: 9.2,
+  USA: {
+    val2023UsdM: 57.14,
+    reportedShare2023Pct: 35.60,
+    cagr1923Pct: -4.39,
+    searchScore: 13.93,
+    potentialScore: 80.32,
+    categoryWeights: { MUG_CUP: 0.35, TEA_SET: 0.25, VASE_DECOR: 0.22, DINNERWARE: 0.18 },
     unitPriceUsdKg: 4.85,
   },
-  JP: {
-    base2021UsdM: 410,
-    annualGrowthRates: { 2021: 1, 2022: 1.058, 2023: 1.041, 2024: 1.084, 2025: 1.096 },
-    categoryWeights: { household: 0.28, decor: 0.19, tableware: 0.41, artisan: 0.12 },
-    baseSearchIndex: 76,
-    baseVnSharePct: 19.8,
-    unitPriceUsdKg: 5.9,
+  IND: {
+    val2023UsdM: 1.61,
+    reportedShare2023Pct: 1.01,
+    cagr1923Pct: 47.62,
+    searchScore: 9.70,
+    potentialScore: 57.93,
+    categoryWeights: { DINNERWARE: 0.42, VASE_DECOR: 0.24, MUG_CUP: 0.20, TEA_SET: 0.14 },
+    unitPriceUsdKg: 4.20,
   },
-  DE: {
-    base2021UsdM: 395,
-    annualGrowthRates: { 2021: 1, 2022: 1.048, 2023: 1.022, 2024: 1.079, 2025: 1.088 },
-    categoryWeights: { household: 0.42, decor: 0.27, tableware: 0.22, artisan: 0.09 },
-    baseSearchIndex: 71,
-    baseVnSharePct: 7.8,
-    unitPriceUsdKg: 5.4,
-  },
-  FR: {
-    base2021UsdM: 285,
-    annualGrowthRates: { 2021: 1, 2022: 1.061, 2023: 1.036, 2024: 1.091, 2025: 1.104 },
-    categoryWeights: { household: 0.29, decor: 0.35, tableware: 0.19, artisan: 0.17 },
-    baseSearchIndex: 69,
-    baseVnSharePct: 7.4,
-    unitPriceUsdKg: 5.65,
-  },
-  GB: {
-    base2021UsdM: 268,
-    annualGrowthRates: { 2021: 1, 2022: 1.052, 2023: 1.031, 2024: 1.074, 2025: 1.082 },
-    categoryWeights: { household: 0.31, decor: 0.24, tableware: 0.34, artisan: 0.11 },
-    baseSearchIndex: 67,
-    baseVnSharePct: 9.1,
+  GBR: {
+    val2023UsdM: 15.34,
+    reportedShare2023Pct: 9.56,
+    cagr1923Pct: -5.66,
+    searchScore: 9.70,
+    potentialScore: 54.64,
+    categoryWeights: { TEA_SET: 0.34, DINNERWARE: 0.30, MUG_CUP: 0.20, VASE_DECOR: 0.16 },
     unitPriceUsdKg: 5.25,
   },
-  KR: {
-    base2021UsdM: 175,
-    annualGrowthRates: { 2021: 1, 2022: 1.135, 2023: 1.112, 2024: 1.158, 2025: 1.174 },
-    categoryWeights: { household: 0.34, decor: 0.28, tableware: 0.29, artisan: 0.09 },
-    baseSearchIndex: 84,
-    baseVnSharePct: 12.6,
+  ITA: {
+    val2023UsdM: 9.07,
+    reportedShare2023Pct: 5.65,
+    cagr1923Pct: -1.55,
+    searchScore: 9.70,
+    potentialScore: 52.53,
+    categoryWeights: { VASE_DECOR: 0.36, DINNERWARE: 0.31, MUG_CUP: 0.19, TEA_SET: 0.14 },
+    unitPriceUsdKg: 5.60,
+  },
+  KOR: {
+    val2023UsdM: 3.19,
+    reportedShare2023Pct: 1.99,
+    cagr1923Pct: 9.65,
+    searchScore: 9.70,
+    potentialScore: 52.16,
+    categoryWeights: { MUG_CUP: 0.36, DINNERWARE: 0.31, VASE_DECOR: 0.20, TEA_SET: 0.13 },
     unitPriceUsdKg: 4.95,
   },
-  AU: {
-    base2021UsdM: 148,
-    annualGrowthRates: { 2021: 1, 2022: 1.108, 2023: 1.089, 2024: 1.136, 2025: 1.149 },
-    categoryWeights: { household: 0.33, decor: 0.34, tableware: 0.18, artisan: 0.15 },
-    baseSearchIndex: 74,
-    baseVnSharePct: 13.8,
-    unitPriceUsdKg: 4.7,
+  NLD: {
+    val2023UsdM: 11.98,
+    reportedShare2023Pct: 7.46,
+    cagr1923Pct: -7.10,
+    searchScore: 9.70,
+    potentialScore: 51.25,
+    categoryWeights: { DINNERWARE: 0.35, VASE_DECOR: 0.28, MUG_CUP: 0.23, TEA_SET: 0.14 },
+    unitPriceUsdKg: 5.35,
   },
-  CA: {
-    base2021UsdM: 132,
-    annualGrowthRates: { 2021: 1, 2022: 1.074, 2023: 1.058, 2024: 1.095, 2025: 1.112 },
-    categoryWeights: { household: 0.37, decor: 0.26, tableware: 0.24, artisan: 0.13 },
-    baseSearchIndex: 65,
-    baseVnSharePct: 10.4,
-    unitPriceUsdKg: 4.6,
+  AUS: {
+    val2023UsdM: 9.52,
+    reportedShare2023Pct: 5.93,
+    cagr1923Pct: -6.07,
+    searchScore: 9.70,
+    potentialScore: 49.85,
+    categoryWeights: { VASE_DECOR: 0.34, DINNERWARE: 0.30, MUG_CUP: 0.22, TEA_SET: 0.14 },
+    unitPriceUsdKg: 4.70,
+  },
+  DNK: {
+    val2023UsdM: 4.02,
+    reportedShare2023Pct: 2.50,
+    cagr1923Pct: 1.56,
+    searchScore: 9.70,
+    potentialScore: 48.19,
+    categoryWeights: { DINNERWARE: 0.38, MUG_CUP: 0.27, VASE_DECOR: 0.23, TEA_SET: 0.12 },
+    unitPriceUsdKg: 5.50,
+  },
+  CHN: {
+    val2023UsdM: 1.78,
+    reportedShare2023Pct: 1.11,
+    cagr1923Pct: 15.40,
+    searchScore: 9.70,
+    potentialScore: 48.15,
+    categoryWeights: { TEA_SET: 0.36, VASE_DECOR: 0.31, DINNERWARE: 0.19, MUG_CUP: 0.14 },
+    unitPriceUsdKg: 5.10,
+  },
+  FRA: {
+    val2023UsdM: 12.66,
+    reportedShare2023Pct: 7.89,
+    cagr1923Pct: 1.68,
+    searchScore: 4.99,
+    potentialScore: 47.58,
+    categoryWeights: { VASE_DECOR: 0.35, DINNERWARE: 0.30, MUG_CUP: 0.20, TEA_SET: 0.15 },
+    unitPriceUsdKg: 5.65,
+  },
+  JPN: {
+    val2023UsdM: 4.19,
+    reportedShare2023Pct: 2.61,
+    cagr1923Pct: 2.84,
+    searchScore: 12.76,
+    potentialScore: 46.80,
+    categoryWeights: { TEA_SET: 0.38, DINNERWARE: 0.33, MUG_CUP: 0.17, VASE_DECOR: 0.12 },
+    unitPriceUsdKg: 5.90,
+  },
+  ESP: {
+    val2023UsdM: 2.87,
+    reportedShare2023Pct: 1.79,
+    cagr1923Pct: 4.18,
+    searchScore: 6.40,
+    potentialScore: 45.90,
+    categoryWeights: { DINNERWARE: 0.35, VASE_DECOR: 0.30, MUG_CUP: 0.21, TEA_SET: 0.14 },
+    unitPriceUsdKg: 5.15,
   },
 };
 
@@ -352,66 +432,51 @@ const QUARTER_SEASONALITY: Record<Exclude<QuarterFilter, 'all'>, number> = {
   Q4: 0.285,
 };
 
-const CATEGORY_GROWTH_TILT: Record<Exclude<ProductCategoryId, 'all'>, number> = {
-  household: 1.0,
-  decor: 1.03,
-  tableware: 1.015,
-  artisan: 1.045,
+// Post-COVID peak in 2021-2022 followed by 2023 inventory adjustment matching report narrative
+const YEAR_SHAPE_2019_2023: Record<number, number> = {
+  2019: 1.0,
+  2020: 0.96,
+  2021: 1.18,
+  2022: 1.14,
+  2023: 1.0,
 };
 
-const CATEGORY_SEARCH_BOOST: Record<Exclude<ProductCategoryId, 'all'>, number> = {
-  household: 2,
-  decor: 6,
-  tableware: 4,
-  artisan: -3,
-};
-
-// Build deterministic Star Schema fact dataset (8 countries * 5 years * 4 quarters * 4 categories = 640 fact rows)
 export const TRADE_FACTS: TradeFactRecord[] = (() => {
   const rows: TradeFactRecord[] = [];
   const quarters: Exclude<QuarterFilter, 'all'>[] = ['Q1', 'Q2', 'Q3', 'Q4'];
   const categories: Exclude<ProductCategoryId, 'all'>[] = [
-    'household',
-    'decor',
-    'tableware',
-    'artisan',
+    'DINNERWARE',
+    'MUG_CUP',
+    'TEA_SET',
+    'VASE_DECOR',
   ];
 
   for (const country of COUNTRIES) {
     const base = COUNTRY_BASELINES[country.code];
-    let cumulativeMultiplier = 1;
+    const cagrRate = base.cagr1923Pct / 100;
+    // Compute 2019 value from exact 2023 value & CAGR
+    const val2019 = base.val2023UsdM / Math.pow(1 + cagrRate, 4);
 
     for (const year of AVAILABLE_YEARS) {
-      if (year > 2021) {
-        cumulativeMultiplier *= base.annualGrowthRates[year];
+      const idx = year - 2019;
+      let annualUsd: number;
+      if (year === 2023) {
+        annualUsd = base.val2023UsdM;
+      } else if (year === 2019) {
+        annualUsd = val2019;
+      } else {
+        const trendVal = val2019 * Math.pow(1 + cagrRate, idx);
+        annualUsd = trendVal * YEAR_SHAPE_2019_2023[year];
       }
-      const yearIndexOffset = year - 2021;
 
       for (const quarter of quarters) {
         const qShare = QUARTER_SEASONALITY[quarter];
-        const qSearchBoost = quarter === 'Q4' ? 7 : quarter === 'Q3' ? 3 : quarter === 'Q1' ? -4 : 0;
-
         for (const categoryId of categories) {
-          const catTilt = Math.pow(CATEGORY_GROWTH_TILT[categoryId], yearIndexOffset);
-          const annualUsd = base.base2021UsdM * cumulativeMultiplier * base.categoryWeights[categoryId] * catTilt;
-          const quarterUsd = Number((annualUsd * qShare).toFixed(2));
-          const unitPrice = Number((base.unitPriceUsdKg * (1 + yearIndexOffset * 0.018)).toFixed(2));
-          const tons = Math.round((quarterUsd * 1000) / unitPrice);
-
-          const rawSearch =
-            base.baseSearchIndex +
-            yearIndexOffset * 2.4 +
-            qSearchBoost +
-            CATEGORY_SEARCH_BOOST[categoryId];
-          const searchInterestIndex = Math.min(99, Math.max(42, Math.round(rawSearch)));
-
-          const vnShare = Number(
-            (
-              base.baseVnSharePct +
-              yearIndexOffset * 0.65 +
-              (categoryId === 'artisan' ? 2.4 : categoryId === 'tableware' ? 1.1 : 0)
-            ).toFixed(1)
+          const quarterUsd = Number(
+            (annualUsd * qShare * base.categoryWeights[categoryId]).toFixed(2)
           );
+          const unitPrice = Number((base.unitPriceUsdKg * (1 + idx * 0.015)).toFixed(2));
+          const tons = Math.round((quarterUsd * 1000) / unitPrice);
 
           rows.push({
             year,
@@ -420,8 +485,8 @@ export const TRADE_FACTS: TradeFactRecord[] = (() => {
             categoryId,
             importValueUsdM: quarterUsd,
             importVolumeTons: tons,
-            searchInterestIndex,
-            vietnamSharePct: vnShare,
+            searchInterestIndex: base.searchScore,
+            vietnamSharePct: base.reportedShare2023Pct,
             avgUnitPriceUsdKg: unitPrice,
           });
         }
@@ -437,12 +502,12 @@ export interface CountrySummaryRow {
   importValueUsdM: number;
   prevImportValueUsdM: number;
   yoyGrowthPct: number;
-  cagr2125Pct: number;
+  cagr1923Pct: number;
   importVolumeTons: number;
   marketSharePct: number;
   avgSearchIndex: number;
   avgVnSharePct: number;
-  potentialScore: number; // 0 - 100 composite score
+  potentialScore: number;
   topCategory: CategoryMeta;
   categoryBreakdown: Record<Exclude<ProductCategoryId, 'all'>, number>;
   tier: 'star' | 'anchor' | 'emerging' | 'stable';
@@ -452,11 +517,11 @@ export function computeCountrySummaries(params: {
   selectedYear: number | 'all';
   selectedQuarter: QuarterFilter;
   selectedCategory: ProductCategoryId;
-  selectedCountries: string[]; // empty = all
+  selectedCountries: string[];
 }): CountrySummaryRow[] {
   const { selectedYear, selectedQuarter, selectedCategory, selectedCountries } = params;
-  const activeYear = selectedYear === 'all' ? 2025 : selectedYear;
-  const prevYear = activeYear > 2021 ? activeYear - 1 : 2021;
+  const activeYear = selectedYear === 'all' ? 2023 : selectedYear;
+  const prevYear = activeYear > 2019 ? activeYear - 1 : 2019;
 
   const targetCountries =
     selectedCountries.length > 0
@@ -475,14 +540,9 @@ export function computeCountrySummaries(params: {
     return yOk && qOk && cOk;
   };
 
-  const totalMarketValueAllSelectedCountries = targetCountries.reduce((acc, country) => {
-    const rows = TRADE_FACTS.filter((r) => r.countryCode === country.code && matchesFilter(r));
-    return acc + rows.reduce((s, r) => s + r.importValueUsdM, 0);
-  }, 0);
-
   const rawList = targetCountries.map((country) => {
+    const base = COUNTRY_BASELINES[country.code];
     const currRows = TRADE_FACTS.filter((r) => r.countryCode === country.code && matchesFilter(r));
-    // For YoY growth, compare activeYear vs prevYear (even if selectedYear === 'all', show latest 2025 vs 2024 YoY)
     const currYearRows = TRADE_FACTS.filter(
       (r) => r.countryCode === country.code && matchesFilter(r, activeYear)
     );
@@ -496,40 +556,20 @@ export function computeCountrySummaries(params: {
     const currYearVal = currYearRows.reduce((s, r) => s + r.importValueUsdM, 0);
     const prevYearVal = prevYearRows.reduce((s, r) => s + r.importValueUsdM, 0);
     const yoyGrowthPct =
-      activeYear === 2021 || prevYearVal === 0
-        ? 8.4
+      activeYear === 2019 || prevYearVal === 0
+        ? base.cagr1923Pct
         : ((currYearVal - prevYearVal) / prevYearVal) * 100;
 
-    // 2021-2025 CAGR under current quarter & category filter
-    const val2021 = TRADE_FACTS.filter(
-      (r) => r.countryCode === country.code && matchesFilter(r, 2021)
-    ).reduce((s, r) => s + r.importValueUsdM, 0);
-    const val2025 = TRADE_FACTS.filter(
-      (r) => r.countryCode === country.code && matchesFilter(r, 2025)
-    ).reduce((s, r) => s + r.importValueUsdM, 0);
-    const cagr2125Pct = val2021 > 0 ? (Math.pow(val2025 / val2021, 1 / 4) - 1) * 100 : 0;
-
-    const avgSearchIndex =
-      currRows.length > 0
-        ? currRows.reduce((s, r) => s + r.searchInterestIndex, 0) / currRows.length
-        : 0;
-
-    const avgVnSharePct =
-      currRows.length > 0
-        ? currRows.reduce((s, r) => s + r.vietnamSharePct, 0) / currRows.length
-        : 0;
-
     const categoryBreakdown: Record<Exclude<ProductCategoryId, 'all'>, number> = {
-      household: 0,
-      decor: 0,
-      tableware: 0,
-      artisan: 0,
+      DINNERWARE: 0,
+      MUG_CUP: 0,
+      TEA_SET: 0,
+      VASE_DECOR: 0,
     };
     for (const r of currRows) {
       categoryBreakdown[r.categoryId] += r.importValueUsdM;
     }
 
-    // Find top category (when selectedCategory === 'all', show dominant category overall)
     const fullCatRows = TRADE_FACTS.filter(
       (r) =>
         r.countryCode === country.code &&
@@ -537,57 +577,44 @@ export function computeCountrySummaries(params: {
         (selectedQuarter === 'all' ? true : r.quarter === selectedQuarter)
     );
     const fullBreakdown: Record<Exclude<ProductCategoryId, 'all'>, number> = {
-      household: 0,
-      decor: 0,
-      tableware: 0,
-      artisan: 0,
+      DINNERWARE: 0,
+      MUG_CUP: 0,
+      TEA_SET: 0,
+      VASE_DECOR: 0,
     };
     for (const r of fullCatRows) {
       fullBreakdown[r.categoryId] += r.importValueUsdM;
     }
     const topCatId = (Object.entries(fullBreakdown).sort((a, b) => b[1] - a[1])[0]?.[0] ??
-      'household') as Exclude<ProductCategoryId, 'all'>;
+      'DINNERWARE') as Exclude<ProductCategoryId, 'all'>;
     const topCategory = PRODUCT_CATEGORIES.find((c) => c.id === topCatId)!;
-
-    const marketSharePct =
-      totalMarketValueAllSelectedCountries > 0
-        ? (importValueUsdM / totalMarketValueAllSelectedCountries) * 100
-        : 0;
 
     return {
       country,
-      importValueUsdM: Number(importValueUsdM.toFixed(1)),
-      prevImportValueUsdM: Number(prevYearVal.toFixed(1)),
-      yoyGrowthPct: Number(yoyGrowthPct.toFixed(1)),
-      cagr2125Pct: Number(cagr2125Pct.toFixed(1)),
+      importValueUsdM: Number(importValueUsdM.toFixed(2)),
+      prevImportValueUsdM: Number(prevYearVal.toFixed(2)),
+      yoyGrowthPct: Number(yoyGrowthPct.toFixed(2)),
+      cagr1923Pct: base.cagr1923Pct,
       importVolumeTons,
-      marketSharePct: Number(marketSharePct.toFixed(1)),
-      avgSearchIndex: Math.round(avgSearchIndex),
-      avgVnSharePct: Number(avgVnSharePct.toFixed(1)),
+      marketSharePct: base.reportedShare2023Pct,
+      avgSearchIndex: base.searchScore,
+      avgVnSharePct: base.reportedShare2023Pct,
+      potentialScore: base.potentialScore,
       topCategory,
       categoryBreakdown,
     };
   });
 
-  const maxVal = Math.max(...rawList.map((r) => r.importValueUsdM), 1);
-  const maxGrowth = Math.max(...rawList.map((r) => r.yoyGrowthPct), 1);
   const avgVal = rawList.reduce((s, r) => s + r.importValueUsdM, 0) / Math.max(rawList.length, 1);
-  const avgGrowth = rawList.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(rawList.length, 1);
 
   return rawList
     .map((item) => {
-      // Composite BI Market Potential Score (0-100): 40% Scale + 35% Growth + 25% Search Interest
-      const scaleScore = (item.importValueUsdM / maxVal) * 40;
-      const growthScore = (Math.max(0, item.yoyGrowthPct) / Math.max(maxGrowth, 1)) * 35;
-      const trendScore = (item.avgSearchIndex / 100) * 25;
-      const potentialScore = Math.min(99, Math.round(scaleScore + growthScore + trendScore));
-
       let tier: CountrySummaryRow['tier'] = 'stable';
-      if (item.importValueUsdM >= avgVal && item.yoyGrowthPct >= avgGrowth) {
+      if (item.potentialScore >= 75) {
         tier = 'star';
-      } else if (item.importValueUsdM >= avgVal && item.yoyGrowthPct < avgGrowth) {
+      } else if (item.importValueUsdM >= avgVal && item.cagr1923Pct < 0) {
         tier = 'anchor';
-      } else if (item.importValueUsdM < avgVal && item.yoyGrowthPct >= avgGrowth) {
+      } else if (item.cagr1923Pct > 0) {
         tier = 'emerging';
       } else {
         tier = 'stable';
@@ -595,11 +622,10 @@ export function computeCountrySummaries(params: {
 
       return {
         ...item,
-        potentialScore,
         tier,
       };
     })
-    .sort((a, b) => b.importValueUsdM - a.importValueUsdM);
+    .sort((a, b) => b.potentialScore - a.potentialScore);
 }
 
 export interface TimeSeriesPoint {
@@ -641,7 +667,7 @@ export function computeTimeSeries(params: {
         year,
         val,
         vol,
-        search: Math.round(search),
+        search: Number(search.toFixed(2)),
       };
     });
 
@@ -650,8 +676,8 @@ export function computeTimeSeries(params: {
       const yoy = prev && prev > 0 ? Number((((p.val - prev) / prev) * 100).toFixed(1)) : null;
       return {
         label: String(p.year),
-        subLabel: selectedQuarter === 'all' ? 'Cả năm' : selectedQuarter,
-        importValueUsdM: Number(p.val.toFixed(1)),
+        subLabel: selectedQuarter === 'all' ? `Năm ${p.year}` : `${selectedQuarter} ${p.year}`,
+        importValueUsdM: Number(p.val.toFixed(2)),
         importVolumeTons: p.vol,
         yoyGrowthPct: yoy,
         searchIndex: p.search,
@@ -659,13 +685,18 @@ export function computeTimeSeries(params: {
     });
   }
 
-  // Quarterly granularity across years (or selectedYear if single year picked, show 2024-2025 or all 20 quarters)
   const yearsToShow =
     selectedYear === 'all'
-      ? [2023, 2024, 2025]
-      : [Math.max(2021, selectedYear - 1), selectedYear];
+      ? [2021, 2022, 2023]
+      : [Math.max(2019, selectedYear - 1), selectedYear];
   const quarters: Exclude<QuarterFilter, 'all'>[] = ['Q1', 'Q2', 'Q3', 'Q4'];
-  const rawQuarters: { year: number; quarter: Exclude<QuarterFilter, 'all'>; val: number; vol: number; search: number }[] = [];
+  const rawQuarters: {
+    year: number;
+    quarter: Exclude<QuarterFilter, 'all'>;
+    val: number;
+    vol: number;
+    search: number;
+  }[] = [];
 
   for (const year of yearsToShow) {
     for (const q of quarters) {
@@ -676,7 +707,7 @@ export function computeTimeSeries(params: {
       const vol = rows.reduce((s, r) => s + r.importVolumeTons, 0);
       const search =
         rows.length > 0 ? rows.reduce((s, r) => s + r.searchInterestIndex, 0) / rows.length : 0;
-      rawQuarters.push({ year, quarter: q, val, vol, search: Math.round(search) });
+      rawQuarters.push({ year, quarter: q, val, vol, search: Number(search.toFixed(2)) });
     }
   }
 
@@ -693,7 +724,7 @@ export function computeTimeSeries(params: {
     return {
       label: `${item.quarter}/${String(item.year).slice(2)}`,
       subLabel: `${item.quarter} ${item.year}`,
-      importValueUsdM: Number(item.val.toFixed(1)),
+      importValueUsdM: Number(item.val.toFixed(2)),
       importVolumeTons: item.vol,
       yoyGrowthPct: yoy,
       searchIndex: item.search,
@@ -705,7 +736,7 @@ export function formatUsdMillions(valueM: number): string {
   if (valueM >= 1000) {
     return `$${(valueM / 1000).toFixed(2)} Tỷ`;
   }
-  return `$${valueM.toLocaleString('en-US', { maximumFractionDigits: 1 })} Tr`;
+  return `$${valueM.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Tr`;
 }
 
 export function formatTons(tons: number): string {

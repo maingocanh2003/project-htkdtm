@@ -2,192 +2,95 @@ import React, { useMemo, useState } from 'react';
 import {
   DollarSign,
   Filter,
+  Flame,
   Layers,
   Palette,
   RotateCcw,
   Shapes,
   ShoppingBag,
   Sparkles,
+  Star,
   TrendingUp,
 } from 'lucide-react';
 import {
-  COUNTRIES,
   PRODUCT_CATEGORIES,
   ProductCategoryId,
 } from '../data/marketOverviewData';
 import {
+  BREAKOUT_KEYWORDS,
   CeramicPlatform,
-  TASTE_PROFILES,
-  TRENDING_TASTE_COMBOS,
+  PRODUCT_LINE_TASTE_STATS,
+  REGIONAL_TREND_METRICS,
+  TASTE_COLORS,
+  TASTE_DATASET_SUMMARY,
+  TASTE_MATERIALS,
+  TASTE_PRICE_SEGMENTS,
+  TASTE_SHAPES,
+  TASTE_STYLES,
 } from '../data/tasteData';
 import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
 
 export const TasteDashboard: React.FC = () => {
-  const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
   const [selectedPlatform, setSelectedPlatform] = useState<CeramicPlatform>('all');
-  const [matrixAttr, setMatrixAttr] = useState<'styles' | 'colors' | 'materials'>('styles');
+  const [selectedTrendCountry, setSelectedTrendCountry] = useState<string>('all');
 
   const hasCustomFilter =
-    selectedCountry !== 'all' || selectedCategory !== 'all' || selectedPlatform !== 'all';
+    selectedCategory !== 'all' ||
+    selectedPlatform !== 'all' ||
+    selectedTrendCountry !== 'all';
 
   const resetFilters = () => {
-    setSelectedCountry('all');
     setSelectedCategory('all');
     setSelectedPlatform('all');
+    setSelectedTrendCountry('all');
   };
 
-  const activeProfiles = useMemo(() => {
-    const base =
-      selectedCountry === 'all'
-        ? TASTE_PROFILES
-        : TASTE_PROFILES.filter((p) => p.countryCode === selectedCountry);
-    return base;
-  }, [selectedCountry]);
+  const filteredProductLines = useMemo(() => {
+    return selectedCategory === 'all'
+      ? PRODUCT_LINE_TASTE_STATS
+      : PRODUCT_LINE_TASTE_STATS.filter((p) => p.categoryId === selectedCategory);
+  }, [selectedCategory]);
 
-  // Platform weighting multiplier (slight shift when filtering Etsy vs Amazon)
-  const platformTilt = (name: string): number => {
-    if (selectedPlatform === 'Etsy') {
-      if (name.includes('Thủ công') || name.includes('nghệ thuật') || name.includes('Màu tự nhiên')) {
-        return 1.16;
-      }
-      return 0.94;
-    }
+  const filteredTrends = useMemo(() => {
+    return REGIONAL_TREND_METRICS.filter((t) => {
+      const catOk = selectedCategory === 'all' || t.categoryId === selectedCategory;
+      const cOk = selectedTrendCountry === 'all' || t.countryCode === selectedTrendCountry;
+      return catOk && cOk;
+    });
+  }, [selectedCategory, selectedTrendCountry]);
+
+  const filteredBreakouts = useMemo(() => {
+    return BREAKOUT_KEYWORDS.filter((b) => {
+      const catOk = selectedCategory === 'all' || b.categoryId === selectedCategory;
+      const cOk = selectedTrendCountry === 'all' || b.countryCode === selectedTrendCountry;
+      return catOk && cOk;
+    });
+  }, [selectedCategory, selectedTrendCountry]);
+
+  const totalShownProducts = useMemo(() => {
+    const base = filteredProductLines.reduce((s, p) => s + p.count, 0);
     if (selectedPlatform === 'Amazon') {
-      if (name.includes('Tối giản') || name.includes('Sứ') || name.includes('Stoneware') || name.includes('Tròn')) {
-        return 1.12;
-      }
-      return 0.95;
+      return Math.round(base * (TASTE_DATASET_SUMMARY.amazonCount / TASTE_DATASET_SUMMARY.totalProducts));
     }
-    return 1;
-  };
-
-  const aggregated = useMemo(() => {
-    const aggregateList = (
-      getter: (p: (typeof TASTE_PROFILES)[number]) => {
-        name: string;
-        sharePct: number;
-        growthPct: number;
-        swatch?: string;
-      }[]
-    ) => {
-      const map = new Map<
-        string,
-        { name: string; totalShare: number; totalGrowth: number; count: number; swatch?: string }
-      >();
-
-      for (const profile of activeProfiles) {
-        for (const item of getter(profile)) {
-          const tiltedShare = item.sharePct * platformTilt(item.name);
-          const existing = map.get(item.name);
-          if (existing) {
-            existing.totalShare += tiltedShare;
-            existing.totalGrowth += item.growthPct;
-            existing.count += 1;
-          } else {
-            map.set(item.name, {
-              name: item.name,
-              totalShare: tiltedShare,
-              totalGrowth: item.growthPct,
-              count: 1,
-              swatch: item.swatch,
-            });
-          }
-        }
-      }
-
-      const raw = Array.from(map.values()).map((v) => ({
-        name: v.name,
-        rawShare: v.totalShare / v.count,
-        growthPct: Number((v.totalGrowth / v.count).toFixed(1)),
-        swatch: v.swatch,
-      }));
-      const sum = raw.reduce((s, r) => s + r.rawShare, 0) || 1;
-      return raw
-        .map((r) => ({
-          name: r.name,
-          sharePct: Number(((r.rawShare / sum) * 100).toFixed(1)),
-          growthPct: r.growthPct,
-          swatch: r.swatch,
-        }))
-        .sort((a, b) => b.sharePct - a.sharePct);
-    };
-
-    const colors = aggregateList((p) => p.colors);
-    const styles = aggregateList((p) => p.styles);
-    const shapes = aggregateList((p) => p.shapes);
-    const materials = aggregateList((p) => p.materials);
-    const productTypes = aggregateList((p) => p.topProductTypes);
-    const priceRanges = aggregateList((p) =>
-      p.priceRanges.map((pr) => ({ name: pr.label, sharePct: pr.sharePct, growthPct: 0 }))
-    );
-
-    const avgPrice =
-      activeProfiles.reduce((s, p) => s + p.avgPriceUsd, 0) /
-      Math.max(activeProfiles.length, 1);
-
-    const avgEtsyShare =
-      activeProfiles.reduce((s, p) => s + p.platformBias.Etsy, 0) /
-      Math.max(activeProfiles.length, 1);
-
-    return {
-      colors,
-      styles,
-      shapes,
-      materials,
-      productTypes,
-      priceRanges,
-      avgPrice: Number(avgPrice.toFixed(1)),
-      avgEtsyShare: Math.round(avgEtsyShare),
-    };
-  }, [activeProfiles, selectedPlatform]);
-
-  const filteredCombos = useMemo(() => {
-    return TRENDING_TASTE_COMBOS.filter((item) => {
-      const countryOk = selectedCountry === 'all' || item.countryCode === selectedCountry;
-      const catOk = selectedCategory === 'all' || item.categoryId === selectedCategory;
-      return countryOk && catOk;
-    }).sort((a, b) => b.demandGrowthPct - a.demandGrowthPct);
-  }, [selectedCountry, selectedCategory]);
-
-  const topColor = aggregated.colors[0];
-  const topStyle = aggregated.styles[0];
-  const topMaterial = aggregated.materials[0];
-  const topShape = aggregated.shapes[0];
-  const topProductType = aggregated.productTypes[0];
-
-  const activeCountryMeta =
-    selectedCountry !== 'all' ? COUNTRIES.find((c) => c.code === selectedCountry) : null;
-  const activeCountryProfile =
-    selectedCountry !== 'all' ? TASTE_PROFILES.find((p) => p.countryCode === selectedCountry) : null;
-
-  // Matrix columns for heatmap
-  const matrixColumns = useMemo(() => {
-    if (matrixAttr === 'styles') {
-      return TASTE_PROFILES[0].styles.map((s) => s.name);
+    if (selectedPlatform === 'Etsy') {
+      return Math.round(base * (TASTE_DATASET_SUMMARY.etsyCount / TASTE_DATASET_SUMMARY.totalProducts));
     }
-    if (matrixAttr === 'colors') {
-      return ['Trắng ngà / Kem', 'Màu tự nhiên / Men tro', 'Xanh Cobalt / Biển', 'Nâu đất / Terracotta', 'Màu đa sắc / Họa tiết'];
-    }
-    return ['Stoneware', 'Sứ (Porcelain)', 'Gốm thủ công'];
-  }, [matrixAttr]);
+    return base;
+  }, [filteredProductLines, selectedPlatform]);
 
-  const getMatrixScore = (countryCode: string, colName: string) => {
-    const profile = TASTE_PROFILES.find((p) => p.countryCode === countryCode);
-    if (!profile) return 0;
-    const list =
-      matrixAttr === 'styles'
-        ? profile.styles
-        : matrixAttr === 'colors'
-          ? profile.colors
-          : profile.materials;
+  const weightedMeanPrice = useMemo(() => {
+    const total = filteredProductLines.reduce((s, p) => s + p.count, 0) || 1;
+    const sum = filteredProductLines.reduce((s, p) => s + p.meanPrice * p.count, 0);
+    return (sum / total).toFixed(2);
+  }, [filteredProductLines]);
 
-    // Flexible prefix match for standardized column names across countries
-    const keyword = colName.split('/')[0].split('(')[0].trim().toLowerCase();
-    const match = list.find((item) => item.name.toLowerCase().includes(keyword.slice(0, 6)));
-    return match ? match.sharePct : 12;
-  };
+  const weightedRating = useMemo(() => {
+    const total = filteredProductLines.reduce((s, p) => s + p.count, 0) || 1;
+    const sum = filteredProductLines.reduce((s, p) => s + p.avgRating * p.count, 0);
+    return (sum / total).toFixed(2);
+  }, [filteredProductLines]);
 
   return (
     <div className="space-y-4">
@@ -200,36 +103,16 @@ export const TasteDashboard: React.FC = () => {
               Bộ lọc thị hiếu:
             </span>
 
-            {/* Country Select */}
-            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
-              {selectedCountry !== 'all' && (
-                <CountryFlag code={selectedCountry} size={14} />
-              )}
-              <span className="font-medium text-slate-500">Thị trường:</span>
-              <select
-                value={selectedCountry}
-                onChange={(e) => setSelectedCountry(e.target.value)}
-                className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
-              >
-                <option value="all">Tất cả 8 quốc gia</option>
-                {COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name} ({c.region})
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {/* Category Select */}
             <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
               <Layers className="h-3.5 w-3.5 text-slate-400" />
-              <span className="font-medium text-slate-500">Nhóm SP:</span>
+              <span className="font-medium text-slate-500">Dòng SP:</span>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value as ProductCategoryId)}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
-                <option value="all">Tất cả nhóm gốm sứ</option>
+                <option value="all">Tất cả 4 dòng SP (1,693 SP)</option>
                 {PRODUCT_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.shortName}
@@ -251,9 +134,33 @@ export const TasteDashboard: React.FC = () => {
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  {plat === 'all' ? 'Tất cả sàn TMĐT' : plat}
+                  {plat === 'all'
+                    ? 'Tất cả sàn (1,693)'
+                    : plat === 'Amazon'
+                      ? 'Amazon (1,130)'
+                      : 'Etsy (563)'}
                 </button>
               ))}
+            </div>
+
+            {/* Trend Country */}
+            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
+              {selectedTrendCountry !== 'all' && (
+                <CountryFlag code={selectedTrendCountry} size={14} />
+              )}
+              <span className="font-medium text-slate-500">Google Trends:</span>
+              <select
+                value={selectedTrendCountry}
+                onChange={(e) => setSelectedTrendCountry(e.target.value)}
+                className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
+              >
+                <option value="all">Tất cả thị trường (5 QG)</option>
+                <option value="USA">Hoa Kỳ (USA)</option>
+                <option value="IND">Ấn Độ (IND)</option>
+                <option value="JPN">Nhật Bản (JPN)</option>
+                <option value="FRA">Pháp (FRA)</option>
+                <option value="DEU">Đức (DEU)</option>
+              </select>
             </div>
           </div>
 
@@ -273,46 +180,30 @@ export const TasteDashboard: React.FC = () => {
       {/* Row 1: 4 Clean KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          title="Màu sắc ưa chuộng nhất"
-          value={
-            <span className="inline-flex items-center gap-2">
-              {topColor?.swatch && (
-                <span
-                  className="h-4.5 w-4.5 rounded-full border border-slate-300"
-                  style={{ backgroundColor: topColor.swatch }}
-                />
-              )}
-              <span>{topColor?.name.split('/')[0].trim() ?? '—'}</span>
-            </span>
-          }
-          subtitle={`Chiếm ${topColor?.sharePct ?? 0}% nhu cầu tìm kiếm & mua sắm`}
-          delta={topColor?.growthPct ?? null}
-          deltaLabel="tăng trưởng"
+          title="Sản phẩm quốc tế phân tích"
+          value={`${totalShownProducts.toLocaleString('en-US')} SP`}
+          subtitle="57,308 lượt đánh giá sàn Amazon & Etsy (USA)"
+          icon={<ShoppingBag className="h-4.5 w-4.5" />}
+        />
+
+        <KpiCard
+          title="Màu sắc & Phong cách chủ đạo"
+          value="Trắng • Hiện đại"
+          subtitle="Trắng 37.21% (630 SP) • Hiện đại 68.87% (1,166 SP)"
           icon={<Palette className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
-          title="Phong cách & Chất liệu dẫn đầu"
-          value={topStyle?.name.split('(')[0].trim() ?? '—'}
-          subtitle={`Chất liệu chủ lực: ${topMaterial?.name ?? 'Stoneware'} (${topMaterial?.sharePct ?? 0}%)`}
-          delta={topStyle?.growthPct ?? null}
-          deltaLabel="xu hướng"
-          icon={<TrendingUp className="h-4.5 w-4.5" />}
-        />
-
-        <KpiCard
-          title="Hình dạng & Dòng sản phẩm"
-          value={topShape?.name.split('/')[0].trim() ?? '—'}
-          subtitle={`Nhóm nổi bật: ${topProductType?.name ?? 'Bát & Đĩa'} (${topProductType?.sharePct ?? 0}%)`}
-          delta={topShape?.growthPct ?? null}
-          deltaLabel="YoY"
+          title="Chất liệu & Hình dáng dẫn đầu"
+          value="Sứ • Tròn"
+          subtitle="Sứ Porcelain 94.86% (1,606 SP) • Tròn 86.24%"
           icon={<Shapes className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
-          title="Mức giá bán lẻ TB quốc tế"
-          value={`$${aggregated.avgPrice}`}
-          subtitle={`Phân bổ sàn: ${100 - aggregated.avgEtsyShare}% Amazon • ${aggregated.avgEtsyShare}% Etsy`}
+          title="Giá bán lẻ TB & Điểm sao"
+          value={`$${weightedMeanPrice}`}
+          subtitle={`Điểm sao TB: ${weightedRating}★ • Phổ thông <$20 chiếm 54.46%`}
           icon={<DollarSign className="h-4.5 w-4.5" />}
         />
       </section>
@@ -325,41 +216,101 @@ export const TasteDashboard: React.FC = () => {
             Key Insight
           </span>
           <p className="tabular-nums">
-            {activeCountryMeta && activeCountryProfile ? (
-              <>
-                <strong className="inline-flex items-center gap-1 text-slate-900">
-                  <CountryFlag code={activeCountryMeta.code} size={13} />
-                  {activeCountryMeta.name}:
-                </strong>{' '}
-                {activeCountryProfile.summaryNote}
-              </>
-            ) : (
-              <>
-                Toàn thị trường ghi nhận phong cách <strong className="text-slate-900">Tối giản & Hiện đại</strong> cùng chất liệu{' '}
-                <strong className="text-slate-900">Stoneware</strong> dẫn đầu đà tăng trưởng; phân khúc giá{' '}
-                <strong className="text-indigo-700">$30 – $60</strong> chiếm tỷ trọng cao nhất (trên 41% đơn hàng).
-              </>
-            )}
+            <strong className="text-slate-900">Ly cốc sứ (38.51%)</strong> và{' '}
+            <strong className="text-slate-900">Bộ ấm chén (31.72%)</strong> chiếm hơn 70% sản phẩm niêm yết. Phân khúc{' '}
+            <strong className="text-indigo-700">Mid-range ($20–$60)</strong> thu hút lượng review lớn nhất (32,584 lượt); dáng{' '}
+            <strong className="text-slate-900">Nghệ thuật tự nhiên</strong> đạt điểm hài lòng cao nhất (4.56★).
           </p>
         </div>
       </section>
 
-      {/* Row 2: Color Breakdown (4 cols) + Style & Product Type (4 cols) + Material & Price Tiers (4 cols) */}
+      {/* Row 2: Product Line Breakdown Table (12 cols) */}
+      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+        <div>
+          <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
+            Cơ cấu Thị hiếu theo 4 Dòng sản phẩm & Phân khúc giá (1,693 SP)
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Thống kê chi tiết phân vị giá (USD), điểm sao trung bình và tỷ lệ tính năng chịu nhiệt/máy rửa bát
+          </p>
+        </div>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[880px] border-collapse text-left text-xs tabular-nums">
+            <thead>
+              <tr className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase">
+                <th className="px-3.5 py-2.5">Dòng sản phẩm</th>
+                <th className="px-3.5 py-2.5 text-right">Số SP</th>
+                <th className="px-3.5 py-2.5 text-right">Tỷ trọng</th>
+                <th className="px-3.5 py-2.5 text-right">Min</th>
+                <th className="px-3.5 py-2.5 text-right">Median</th>
+                <th className="px-3.5 py-2.5 text-right">Mean</th>
+                <th className="px-3.5 py-2.5 text-right">P75</th>
+                <th className="px-3.5 py-2.5 text-right">Max</th>
+                <th className="px-3.5 py-2.5 text-right">Điểm sao</th>
+                <th className="px-3.5 py-2.5 text-right">Máy rửa bát</th>
+                <th className="px-3.5 py-2.5 text-right">Lò vi sóng</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filteredProductLines.map((row) => (
+                <tr key={row.categoryId} className="hover:bg-slate-50/80">
+                  <td className="px-3.5 py-3 font-semibold text-slate-900">
+                    {row.name}{' '}
+                    <span className="ml-1 font-mono text-[10px] text-slate-400">
+                      {row.categoryId}
+                    </span>
+                  </td>
+                  <td className="px-3.5 py-3 text-right font-bold text-slate-900">{row.count}</td>
+                  <td className="px-3.5 py-3 text-right font-semibold text-indigo-700">
+                    {row.sharePct.toFixed(2)}%
+                  </td>
+                  <td className="px-3.5 py-3 text-right text-slate-500">${row.minPrice.toFixed(2)}</td>
+                  <td className="px-3.5 py-3 text-right font-medium text-slate-700">
+                    ${row.medianPrice.toFixed(2)}
+                  </td>
+                  <td className="px-3.5 py-3 text-right font-bold text-slate-900">
+                    ${row.meanPrice.toFixed(2)}
+                  </td>
+                  <td className="px-3.5 py-3 text-right text-slate-600">${row.p75Price.toFixed(2)}</td>
+                  <td className="px-3.5 py-3 text-right text-slate-500">
+                    ${row.maxPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                  </td>
+                  <td className="px-3.5 py-3 text-right">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                      {row.avgRating.toFixed(2)}
+                    </span>
+                  </td>
+                  <td className="px-3.5 py-3 text-right text-slate-700">
+                    {row.dishwasherSafePct.toFixed(2)}%
+                  </td>
+                  <td className="px-3.5 py-3 text-right text-slate-700">
+                    {row.microwaveSafePct.toFixed(2)}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Row 3: 5 Attribute Groups + Price Segment */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Colors */}
+        {/* Colors (4 cols) */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
               <Palette className="h-3.5 w-3.5" />
             </span>
             <h3 className="font-display text-sm font-bold text-slate-900">
-              Màu sắc được ưa chuộng
+              Màu sắc (7 màu chủ đạo)
             </h3>
           </div>
-          <p className="mt-1 text-xs text-slate-500">Tỷ trọng quan tâm & tốc độ tăng trưởng màu men</p>
+          <p className="mt-1 text-xs text-slate-500">Phân bố màu men trên 1,693 sản phẩm thực tế</p>
 
-          <div className="mt-4 space-y-3 tabular-nums">
-            {aggregated.colors.map((item) => (
+          <div className="mt-4 space-y-2.5 tabular-nums">
+            {TASTE_COLORS.map((item) => (
               <div key={item.name}>
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <span className="inline-flex items-center gap-2 font-medium text-slate-700">
@@ -370,16 +321,14 @@ export const TasteDashboard: React.FC = () => {
                     <span>{item.name}</span>
                   </span>
                   <span className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-400">{item.count} SP</span>
                     <span className="font-semibold text-slate-900">{item.sharePct}%</span>
-                    <span className="text-[11px] font-medium text-emerald-700">
-                      +{item.growthPct}%
-                    </span>
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-                    style={{ width: `${Math.min(100, item.sharePct * 2.1)}%` }}
+                    className="h-full rounded-full bg-indigo-600"
+                    style={{ width: `${Math.min(100, item.sharePct * 2.4)}%` }}
                   />
                 </div>
               </div>
@@ -387,35 +336,35 @@ export const TasteDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Styles & Shapes */}
+        {/* Styles & Shapes (4 cols) */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
               <Shapes className="h-3.5 w-3.5" />
             </span>
             <h3 className="font-display text-sm font-bold text-slate-900">
-              Phong cách & Hình dạng
+              Phong cách & Hình dáng
             </h3>
           </div>
-          <p className="mt-1 text-xs text-slate-500">Thị hiếu thiết kế theo nhóm sản phẩm gốm sứ</p>
+          <p className="mt-1 text-xs text-slate-500">Thị hiếu thiết kế & mức độ hài lòng</p>
 
           <div className="mt-4 space-y-2.5 tabular-nums">
             <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
               Phong cách thiết kế
             </p>
-            {aggregated.styles.map((item, i) => (
+            {TASTE_STYLES.map((item, i) => (
               <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
                 <span className="w-36 truncate font-medium text-slate-700">{item.name}</span>
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
                   <div
                     className="h-full rounded-full"
                     style={{
-                      width: `${Math.min(100, item.sharePct * 2)}%`,
+                      width: `${Math.min(100, item.sharePct * 1.3)}%`,
                       backgroundColor: i === 0 ? '#4F46E5' : i === 1 ? '#0284C7' : '#64748B',
                     }}
                   />
                 </div>
-                <span className="w-10 text-right font-semibold text-slate-900">
+                <span className="w-12 text-right font-semibold text-slate-900">
                   {item.sharePct}%
                 </span>
               </div>
@@ -424,10 +373,10 @@ export const TasteDashboard: React.FC = () => {
 
           <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 tabular-nums">
             <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-              Hình dạng phổ biến
+              Hình dáng sản phẩm
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {aggregated.shapes.map((sh) => (
+              {TASTE_SHAPES.map((sh) => (
                 <div
                   key={sh.name}
                   className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2"
@@ -437,8 +386,8 @@ export const TasteDashboard: React.FC = () => {
                     <span className="font-display text-sm font-bold text-slate-900">
                       {sh.sharePct}%
                     </span>
-                    <span className="text-[10px] font-semibold text-emerald-700">
-                      +{sh.growthPct}%
+                    <span className="text-[10px] font-medium text-slate-500">
+                      {sh.avgRating ? `${sh.avgRating}★` : `${sh.count} SP`}
                     </span>
                   </div>
                 </div>
@@ -447,7 +396,7 @@ export const TasteDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Materials & Price Brackets */}
+        {/* Materials & Price Segments (4 cols) */}
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-4">
           <div className="flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
@@ -457,26 +406,28 @@ export const TasteDashboard: React.FC = () => {
               Chất liệu & Phân khúc giá
             </h3>
           </div>
-          <p className="mt-1 text-xs text-slate-500">Tỷ trọng chất liệu và mức giá sẵn sàng chi trả</p>
+          <p className="mt-1 text-xs text-slate-500">Cấu trúc chất liệu & mức giá bán lẻ (USD)</p>
 
-          <div className="mt-4 space-y-2.5 tabular-nums">
+          <div className="mt-4 space-y-2 tabular-nums">
             <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
               Chất liệu gốm sứ
             </p>
-            {aggregated.materials.map((mat, idx) => (
+            {TASTE_MATERIALS.map((mat, idx) => (
               <div
                 key={mat.name}
-                className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2"
+                className="rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-1.5"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-800">{mat.name}</span>
-                  <span className="font-bold text-slate-900">{mat.sharePct}%</span>
+                  <span className="font-bold text-slate-900">
+                    {mat.sharePct}% ({mat.count})
+                  </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70">
                   <div
                     className="h-full rounded-full"
                     style={{
-                      width: `${mat.sharePct}%`,
+                      width: `${Math.max(3, mat.sharePct)}%`,
                       backgroundColor: idx === 0 ? '#4F46E5' : idx === 1 ? '#0D9488' : '#64748B',
                     }}
                   />
@@ -485,21 +436,26 @@ export const TasteDashboard: React.FC = () => {
             ))}
           </div>
 
-          <div className="mt-5 border-t border-slate-100 pt-4 tabular-nums">
-            <p className="mb-2.5 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-              Phân bố mức giá bán lẻ (USD)
+          <div className="mt-4 border-t border-slate-100 pt-3.5 tabular-nums">
+            <p className="mb-2 text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+              Phân khúc giá bán lẻ
             </p>
-            <div className="grid grid-cols-4 items-end gap-2 pt-2">
-              {aggregated.priceRanges.map((pr) => (
-                <div key={pr.name} className="flex flex-col items-center gap-1">
-                  <span className="text-[10px] font-bold text-slate-800">{pr.sharePct}%</span>
-                  <div className="flex h-16 w-full items-end rounded-md bg-slate-100 p-1">
-                    <div
-                      className="w-full rounded-t bg-indigo-600"
-                      style={{ height: `${Math.max(16, pr.sharePct * 2)}%` }}
-                    />
+            <div className="space-y-1.5">
+              {TASTE_PRICE_SEGMENTS.map((seg) => (
+                <div
+                  key={seg.code}
+                  className="flex items-center justify-between rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-slate-900">{seg.name}</span>
+                    <span className="ml-1.5 text-[11px] text-slate-400">{seg.code}</span>
                   </div>
-                  <span className="text-[10px] font-medium text-slate-500">{pr.name}</span>
+                  <div className="text-right">
+                    <span className="font-bold text-indigo-700">{seg.sharePct}%</span>
+                    <span className="ml-2 text-[11px] text-slate-500">
+                      TB ${seg.meanPriceUsd.toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
@@ -507,189 +463,118 @@ export const TasteDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Row 3: Cross-Country Taste Heatmap Matrix */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-              Ma trận Thị hiếu theo Quốc gia (Heatmap %)
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              So sánh mức độ ưa chuộng thuộc tính sản phẩm giữa 8 thị trường trọng điểm
-            </p>
+      {/* Row 4: Google Trends Trajectory (7 cols) + Breakout Keywords (5 cols) */}
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        {/* Google Trends by Country & Product Line */}
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-7">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
+              <TrendingUp className="h-3.5 w-3.5" />
+            </span>
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Xu hướng Tìm kiếm Google Trends (9,005 bản ghi • 235 vùng)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Điểm tìm kiếm trung bình và tốc độ tăng trưởng nửa sau chu kỳ (H2/H1)
+              </p>
+            </div>
           </div>
-          <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">
-            {(
-              [
-                { id: 'styles', label: 'Phong cách' },
-                { id: 'colors', label: 'Màu sắc' },
-                { id: 'materials', label: 'Chất liệu' },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setMatrixAttr(tab.id)}
-                className={`rounded-md px-2.5 py-1 transition ${
-                  matrixAttr === tab.id
-                    ? 'bg-white text-slate-900 shadow-2xs font-semibold'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[740px] border-collapse text-xs tabular-nums">
-            <thead>
-              <tr className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase">
-                <th className="px-3.5 py-2.5 text-left">Quốc gia</th>
-                {matrixColumns.map((col) => (
-                  <th key={col} className="px-3 py-2.5 text-center">
-                    {col}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {COUNTRIES.map((c) => (
-                <tr
-                  key={c.code}
-                  onClick={() => setSelectedCountry(c.code === selectedCountry ? 'all' : c.code)}
-                  className={`cursor-pointer transition hover:bg-slate-50 ${
-                    selectedCountry === c.code ? 'bg-indigo-50/40' : ''
-                  }`}
-                >
-                  <td className="px-3.5 py-2.5 font-semibold text-slate-900">
-                    <span className="inline-flex items-center gap-2">
-                      <CountryFlag code={c.code} size={18} />
-                      <span>{c.name}</span>
-                    </span>
-                  </td>
-                  {matrixColumns.map((col) => {
-                    const val = getMatrixScore(c.code, col);
-                    const bgClass =
-                      val >= 40
-                        ? 'bg-indigo-600 text-white font-bold'
-                        : val >= 30
-                          ? 'bg-indigo-100 text-indigo-900 font-semibold'
-                          : val >= 20
-                            ? 'bg-slate-100 text-slate-800 font-medium'
-                            : 'bg-slate-50 text-slate-500';
-                    return (
-                      <td key={col} className="px-2 py-2 text-center">
-                        <span
-                          className={`inline-block w-16 rounded-md py-1 text-[11px] ${bgClass}`}
-                        >
-                          {val}%
-                        </span>
-                      </td>
-                    );
-                  })}
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs tabular-nums">
+              <thead>
+                <tr className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase">
+                  <th className="px-3 py-2">Quốc gia</th>
+                  <th className="px-3 py-2">Nhóm sản phẩm</th>
+                  <th className="px-3 py-2 text-right">Điểm TB</th>
+                  <th className="px-3 py-2 text-right">Tăng trưởng H2/H1</th>
+                  <th className="px-3 py-2">Phân loại</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Row 4: Trending Product Attribute Combos */}
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
-        <div>
-          <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-            Tổ hợp Thị hiếu Tăng trưởng & Giảm sức hút
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Xác định các dòng sản phẩm đang lên hoặc có dấu hiệu bão hòa để định hướng đặt hàng
-          </p>
-        </div>
-
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left text-xs tabular-nums">
-            <thead>
-              <tr className="border-y border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase">
-                <th className="px-3.5 py-2.5">Thị trường</th>
-                <th className="px-3.5 py-2.5">Dòng sản phẩm</th>
-                <th className="px-3.5 py-2.5">Màu sắc</th>
-                <th className="px-3.5 py-2.5">Hình dạng & Chất liệu</th>
-                <th className="px-3.5 py-2.5">Phong cách</th>
-                <th className="px-3.5 py-2.5 text-right">Giá TB</th>
-                <th className="px-3.5 py-2.5 text-right">Tăng trưởng</th>
-                <th className="px-3.5 py-2.5 text-right">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredCombos.map((combo) => {
-                const country = COUNTRIES.find((c) => c.code === combo.countryCode);
-                return (
-                  <tr key={combo.id} className="hover:bg-slate-50/80">
-                    <td className="px-3.5 py-3 font-semibold text-slate-800">
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredTrends.map((t, idx) => (
+                  <tr key={`${t.countryCode}-${t.categoryId}-${idx}`} className="hover:bg-slate-50/80">
+                    <td className="px-3 py-2.5 font-semibold text-slate-900">
                       <span className="inline-flex items-center gap-2">
-                        <CountryFlag code={combo.countryCode} size={18} />
-                        <span>{country?.name}</span>
+                        <CountryFlag code={t.countryCode} size={16} />
+                        <span>{t.countryName}</span>
                       </span>
                     </td>
-                    <td className="px-3.5 py-3 font-semibold text-slate-900">
-                      {combo.productType}
+                    <td className="px-3 py-2.5 text-slate-700">
+                      <p className="font-medium">{t.categoryName}</p>
+                      <p className="text-[10px] text-slate-400">{t.topRegions}</p>
                     </td>
-                    <td className="px-3.5 py-3">
-                      <span className="inline-flex items-center gap-1.5 text-slate-700">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full border border-slate-300"
-                          style={{ backgroundColor: combo.colorSwatch }}
-                        />
-                        {combo.color}
+                    <td className="px-3 py-2.5 text-right font-bold text-slate-900">
+                      {t.avgScore.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-semibold text-emerald-700">
+                        +{t.h2H1GrowthPct.toFixed(2)}%
                       </span>
                     </td>
-                    <td className="px-3.5 py-3 text-slate-600">
-                      {combo.shape} • {combo.material}
-                    </td>
-                    <td className="px-3.5 py-3">
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                        {combo.style}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-3 text-right font-semibold text-slate-900">
-                      ${combo.avgPriceUsd.toFixed(1)}
-                    </td>
-                    <td className="px-3.5 py-3 text-right">
+                    <td className="px-3 py-2.5">
                       <span
-                        className={`inline-flex rounded-md px-1.5 py-0.5 font-semibold ${
-                          combo.demandGrowthPct >= 0
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-rose-50 text-rose-700'
-                        }`}
-                      >
-                        {combo.demandGrowthPct >= 0
-                          ? `+${combo.demandGrowthPct}%`
-                          : `${combo.demandGrowthPct}%`}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-3 text-right">
-                      <span
-                        className={`inline-flex rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                          combo.status === 'rising'
+                        className={`rounded px-2 py-0.5 text-[10px] font-semibold ${
+                          t.trendClass === 'Strong Uptrend'
                             ? 'bg-indigo-50 text-indigo-700'
-                            : combo.status === 'steady'
-                              ? 'bg-slate-100 text-slate-700'
-                              : 'bg-rose-50 text-rose-700'
+                            : 'bg-slate-100 text-slate-700'
                         }`}
                       >
-                        {combo.status === 'rising'
-                          ? 'Tăng sức hút'
-                          : combo.status === 'steady'
-                            ? 'Ổn định'
-                            : 'Giảm sức hút'}
+                        {t.trendClass}
                       </span>
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Breakout Keywords */}
+        <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
+              <Flame className="h-3.5 w-3.5" />
+            </span>
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Từ khóa Thịnh hành Bứt phá (1,247 từ khóa)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Top từ khóa đạt mức tăng trưởng Breakout (+5,000%) trên Google Trends
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-2.5 tabular-nums">
+            {filteredBreakouts.map((bk) => (
+              <div
+                key={bk.rank}
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/50 px-3 py-2.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-400">#{bk.rank}</span>
+                    <CountryFlag code={bk.countryCode} size={14} />
+                    <span className="truncate font-mono font-semibold text-slate-900">
+                      {bk.keyword}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 pl-6 text-[11px] text-slate-500">{bk.categoryName}</p>
+                </div>
+                <span className="shrink-0 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/70">
+                  {bk.growthLabel}
+                </span>
+              </div>
+            ))}
+
+            {filteredBreakouts.length === 0 && (
+              <p className="py-6 text-center text-xs text-slate-400">
+                Không có từ khóa Breakout cho bộ lọc hiện tại.
+              </p>
+            )}
+          </div>
         </div>
       </section>
     </div>

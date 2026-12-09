@@ -96,7 +96,7 @@ export const CountryDetailDrawer: React.FC<CountryDetailDrawerProps> = ({ row, o
           <div className="rounded-xl border border-[#E2E8F0] p-4">
             <div className="mb-3 flex items-center gap-2 text-xs font-bold text-slate-800">
               <TrendingUp className="h-4 w-4 text-indigo-600" />
-              Quy mô nhập khẩu 2021 – 2025 (Triệu USD)
+              Kim ngạch XK gốm sứ VN 2019 – 2023 (Triệu USD)
             </div>
             <div className="grid grid-cols-5 items-end gap-2.5 pt-4 tabular-nums">
               {yearlyTrend.map((item) => {

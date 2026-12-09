@@ -46,13 +46,13 @@ export const CountryMatrixChart: React.FC<CountryMatrixChartProps> = ({
   const plotW = svgW - pad.left - pad.right;
   const plotH = svgH - pad.top - pad.bottom;
 
-  const maxX = Math.max(...rows.map((r) => r.importValueUsdM), 100) * 1.15;
-  const minY = Math.min(0, ...rows.map((r) => r.yoyGrowthPct)) - 1;
-  const maxY = Math.max(15, ...rows.map((r) => r.yoyGrowthPct)) + 2.5;
+  const maxX = Math.max(...rows.map((r) => r.importValueUsdM), 20) * 1.15;
+  const minY = Math.min(-10, ...rows.map((r) => r.cagr1923Pct)) - 2;
+  const maxY = Math.max(20, ...rows.map((r) => r.cagr1923Pct)) + 5;
   const rangeY = maxY - minY || 1;
 
   const avgX = rows.reduce((s, r) => s + r.importValueUsdM, 0) / Math.max(rows.length, 1);
-  const avgY = rows.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(rows.length, 1);
+  const avgY = rows.reduce((s, r) => s + r.cagr1923Pct, 0) / Math.max(rows.length, 1);
 
   const getX = (val: number) => pad.left + (val / maxX) * plotW;
   const getY = (g: number) => pad.top + plotH - ((g - minY) / rangeY) * plotH;
@@ -199,8 +199,8 @@ export const CountryMatrixChart: React.FC<CountryMatrixChartProps> = ({
           {/* Bubbles */}
           {rows.map((r) => {
             const cx = getX(r.importValueUsdM);
-            const cy = getY(r.yoyGrowthPct);
-            const radius = 8 + ((r.avgSearchIndex - 50) / 50) * 10;
+            const cy = getY(r.cagr1923Pct);
+            const radius = 8 + Math.min(10, Math.max(0, (r.avgSearchIndex - 4) * 0.9));
             const isHovered = hoveredCode === r.country.code;
             const tierColor = TIER_META[r.tier].color;
 
@@ -251,10 +251,16 @@ export const CountryMatrixChart: React.FC<CountryMatrixChartProps> = ({
               <span className="font-semibold text-slate-900">
                 {formatUsdMillions(hovered.importValueUsdM)}
               </span>
-              <span className="text-slate-500">Tăng trưởng YoY:</span>
-              <span className="font-semibold text-emerald-700">+{hovered.yoyGrowthPct}%</span>
+              <span className="text-slate-500">CAGR 19–23:</span>
+              <span
+                className={`font-semibold ${
+                  hovered.cagr1923Pct >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                }`}
+              >
+                {hovered.cagr1923Pct >= 0 ? `+${hovered.cagr1923Pct}%` : `${hovered.cagr1923Pct}%`}
+              </span>
               <span className="text-slate-500">Google Trends:</span>
-              <span className="font-semibold text-indigo-700">{hovered.avgSearchIndex}/100</span>
+              <span className="font-semibold text-indigo-700">{hovered.avgSearchIndex.toFixed(2)}</span>
             </div>
           </div>
         )}

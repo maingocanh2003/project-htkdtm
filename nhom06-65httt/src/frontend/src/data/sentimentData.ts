@@ -2,19 +2,27 @@ import { ProductCategoryId } from './marketOverviewData';
 
 export type SentimentLabel = 'positive' | 'neutral' | 'negative';
 
-export interface CountrySentimentMetric {
+export interface ProductLineSentimentMetric {
+  id: string;
+  platform: 'Etsy' | 'Amazon';
   countryCode: string;
+  categoryId: Exclude<ProductCategoryId, 'all'>;
+  categoryName: string;
   totalReviews: number;
-  avgRating: number; // 1 - 5
+  avgRating: number;
+  positiveCount: number;
+  neutralCount: number;
+  negativeCount: number;
   positivePct: number;
-  neutralPct: number;
   negativePct: number;
-  ratingDistribution: { stars: number; pct: number }[];
 }
 
 export interface AspectSentimentItem {
   aspect: string;
+  aspectVi: string;
+  totalMentions: number;
   praiseCount: number;
+  neutralCount: number;
   complaintCount: number;
   praiseExample: string;
   complaintExample: string;
@@ -40,8 +48,8 @@ export interface NlpModelEvalMetric {
   datasetSplit: string;
   accuracyPct: number;
   macroF1Pct: number;
-  precisionPct: number;
-  recallPct: number;
+  weightedF1Pct: number;
+  cvComparison: { model: string; cvF1: number; std: number; selected?: boolean }[];
   perClass: {
     label: string;
     precision: number;
@@ -49,317 +57,229 @@ export interface NlpModelEvalMetric {
     f1: number;
     support: number;
   }[];
+  absaDetectionF1: number;
+  absaJointF1: number;
+  starCrossCheck: { label: string; avgStars: number; count: number }[];
 }
 
+export const SENTIMENT_DATASET_SUMMARY = {
+  totalReviews: 1186,
+  avgRating: 2.97,
+  positiveTotal: 454,
+  neutralTotal: 258,
+  negativeTotal: 474,
+  positivePct: 38.28,
+  neutralPct: 21.75,
+  negativePct: 39.97,
+  totalAspectRecords: 1818,
+};
+
 export const NLP_MODEL_EVALUATION: NlpModelEvalMetric = {
-  modelName: 'RoBERTa + Aspect-Extraction Pipeline',
-  datasetSplit: 'Tập kiểm thử (2,840 đánh giá TMĐT)',
-  accuracyPct: 92.1,
-  macroF1Pct: 91.4,
-  precisionPct: 91.8,
-  recallPct: 91.1,
+  modelName: 'CalibratedLinearSVC + Word/Char TF-IDF',
+  datasetSplit: 'Tập kiểm thử độc lập (238 / 1,186 đánh giá thực tế)',
+  accuracyPct: 97.9,
+  macroF1Pct: 97.93,
+  weightedF1Pct: 97.9,
+  cvComparison: [
+    { model: 'CalibratedLinearSVC', cvF1: 96.37, std: 1.28, selected: true },
+    { model: 'LogisticRegression', cvF1: 96.14, std: 0.95 },
+    { model: 'ComplementNB', cvF1: 84.93, std: 1.14 },
+  ],
   perClass: [
-    { label: 'Tích cực', precision: 94.6, recall: 95.2, f1: 94.9, support: 1960 },
-    { label: 'Trung lập', precision: 88.2, recall: 86.5, f1: 87.3, support: 495 },
-    { label: 'Tiêu cực', precision: 92.6, recall: 91.5, f1: 92.0, support: 385 },
+    { label: 'Positive (Tích cực)', precision: 97.83, recall: 98.9, f1: 98.36, support: 91 },
+    { label: 'Neutral (Trung lập)', precision: 98.08, recall: 98.08, f1: 98.08, support: 52 },
+    { label: 'Negative (Tiêu cực)', precision: 97.87, recall: 96.84, f1: 97.35, support: 95 },
+  ],
+  absaDetectionF1: 100.0,
+  absaJointF1: 98.64,
+  starCrossCheck: [
+    { label: 'Negative', avgStars: 1.54, count: 94 },
+    { label: 'Neutral', avgStars: 2.98, count: 52 },
+    { label: 'Positive', avgStars: 4.42, count: 92 },
   ],
 };
 
-export const COUNTRY_SENTIMENTS: CountrySentimentMetric[] = [
+export const PRODUCT_LINE_SENTIMENTS: ProductLineSentimentMetric[] = [
   {
-    countryCode: 'US',
-    totalReviews: 4820,
-    avgRating: 4.56,
-    positivePct: 74.2,
-    neutralPct: 14.8,
-    negativePct: 11.0,
-    ratingDistribution: [
-      { stars: 5, pct: 68 },
-      { stars: 4, pct: 16 },
-      { stars: 3, pct: 7 },
-      { stars: 2, pct: 4 },
-      { stars: 1, pct: 5 },
-    ],
+    id: 'etsy-mug',
+    platform: 'Etsy',
+    countryCode: 'USA',
+    categoryId: 'MUG_CUP',
+    categoryName: 'Ly cốc sứ (MUG_CUP)',
+    totalReviews: 423,
+    avgRating: 2.98,
+    positiveCount: 152,
+    neutralCount: 104,
+    negativeCount: 167,
+    positivePct: 35.93,
+    negativePct: 39.48,
   },
   {
-    countryCode: 'JP',
-    totalReviews: 3190,
-    avgRating: 4.71,
-    positivePct: 80.5,
-    neutralPct: 12.1,
-    negativePct: 7.4,
-    ratingDistribution: [
-      { stars: 5, pct: 75 },
-      { stars: 4, pct: 14 },
-      { stars: 3, pct: 6 },
-      { stars: 2, pct: 3 },
-      { stars: 1, pct: 2 },
-    ],
+    id: 'etsy-tea',
+    platform: 'Etsy',
+    countryCode: 'USA',
+    categoryId: 'TEA_SET',
+    categoryName: 'Bộ ấm chén (TEA_SET)',
+    totalReviews: 353,
+    avgRating: 2.99,
+    positiveCount: 142,
+    neutralCount: 73,
+    negativeCount: 138,
+    positivePct: 40.23,
+    negativePct: 39.09,
   },
   {
-    countryCode: 'DE',
-    totalReviews: 2640,
-    avgRating: 4.52,
-    positivePct: 72.4,
-    neutralPct: 16.2,
-    negativePct: 11.4,
-    ratingDistribution: [
-      { stars: 5, pct: 66 },
-      { stars: 4, pct: 17 },
-      { stars: 3, pct: 8 },
-      { stars: 2, pct: 5 },
-      { stars: 1, pct: 4 },
-    ],
+    id: 'etsy-vase',
+    platform: 'Etsy',
+    countryCode: 'USA',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (VASE_DECOR)',
+    totalReviews: 272,
+    avgRating: 2.94,
+    positiveCount: 106,
+    neutralCount: 50,
+    negativeCount: 116,
+    positivePct: 38.97,
+    negativePct: 42.65,
   },
   {
-    countryCode: 'FR',
-    totalReviews: 1980,
-    avgRating: 4.62,
-    positivePct: 76.8,
-    neutralPct: 14.0,
-    negativePct: 9.2,
-    ratingDistribution: [
-      { stars: 5, pct: 71 },
-      { stars: 4, pct: 15 },
-      { stars: 3, pct: 7 },
-      { stars: 2, pct: 4 },
-      { stars: 1, pct: 3 },
-    ],
+    id: 'etsy-dinner',
+    platform: 'Etsy',
+    countryCode: 'USA',
+    categoryId: 'DINNERWARE',
+    categoryName: 'Bát đĩa bàn ăn (DINNERWARE)',
+    totalReviews: 136,
+    avgRating: 2.98,
+    positiveCount: 54,
+    neutralCount: 31,
+    negativeCount: 51,
+    positivePct: 39.71,
+    negativePct: 37.5,
   },
   {
-    countryCode: 'GB',
-    totalReviews: 2150,
-    avgRating: 4.49,
-    positivePct: 71.1,
-    neutralPct: 17.3,
-    negativePct: 11.6,
-    ratingDistribution: [
-      { stars: 5, pct: 64 },
-      { stars: 4, pct: 18 },
-      { stars: 3, pct: 8 },
-      { stars: 2, pct: 5 },
-      { stars: 1, pct: 5 },
-    ],
-  },
-  {
-    countryCode: 'KR',
-    totalReviews: 2410,
-    avgRating: 4.67,
-    positivePct: 78.6,
-    neutralPct: 13.4,
-    negativePct: 8.0,
-    ratingDistribution: [
-      { stars: 5, pct: 74 },
-      { stars: 4, pct: 15 },
-      { stars: 3, pct: 5 },
-      { stars: 2, pct: 3 },
-      { stars: 1, pct: 3 },
-    ],
-  },
-  {
-    countryCode: 'AU',
-    totalReviews: 1470,
-    avgRating: 4.58,
-    positivePct: 75.0,
-    neutralPct: 15.2,
-    negativePct: 9.8,
-    ratingDistribution: [
-      { stars: 5, pct: 69 },
-      { stars: 4, pct: 16 },
-      { stars: 3, pct: 7 },
-      { stars: 2, pct: 4 },
-      { stars: 1, pct: 4 },
-    ],
-  },
-  {
-    countryCode: 'CA',
-    totalReviews: 1320,
-    avgRating: 4.54,
-    positivePct: 73.5,
-    neutralPct: 15.9,
-    negativePct: 10.6,
-    ratingDistribution: [
-      { stars: 5, pct: 67 },
-      { stars: 4, pct: 17 },
-      { stars: 3, pct: 7 },
-      { stars: 2, pct: 5 },
-      { stars: 1, pct: 4 },
-    ],
+    id: 'amz-vase',
+    platform: 'Amazon',
+    countryCode: 'USA',
+    categoryId: 'VASE_DECOR',
+    categoryName: 'Lọ hoa mỹ nghệ (VASE_DECOR)',
+    totalReviews: 2,
+    avgRating: 2.0,
+    positiveCount: 0,
+    neutralCount: 0,
+    negativeCount: 2,
+    positivePct: 0.0,
+    negativePct: 100.0,
   },
 ];
 
 export const ASPECT_SENTIMENTS: AspectSentimentItem[] = [
   {
-    aspect: 'Chất lượng men & Hoàn thiện',
-    praiseCount: 4120,
-    complaintCount: 420,
-    praiseExample: 'Men mịn đều, không bọt khí, dễ vệ sinh',
-    complaintExample: 'Một vài vết rỗ nhỏ dưới đáy sản phẩm',
+    aspect: 'Design & Color',
+    aspectVi: 'Thiết kế, màu sắc & kích thước',
+    totalMentions: 797,
+    praiseCount: 393,
+    neutralCount: 157,
+    complaintCount: 247,
+    praiseExample: 'Màu men đẹp, kiểu dáng sang trọng (47.54%–54.08% khen ngợi)',
+    complaintExample: 'Kích thước thực tế nhỏ hơn kỳ vọng so với ảnh chụp (26.53%–31.69%)',
   },
   {
-    aspect: 'Thiết kế & Kiểu dáng',
-    praiseCount: 3890,
-    complaintCount: 290,
-    praiseExample: 'Kiểu dáng tinh tế, hợp trang trí bàn ăn hiện đại',
-    complaintExample: 'Tay cầm cốc hơi nhỏ so với ngón tay lớn',
+    aspect: 'Price/Value',
+    aspectVi: 'Mức giá & Giá trị sử dụng',
+    totalMentions: 312,
+    praiseCount: 109,
+    neutralCount: 49,
+    complaintCount: 154,
+    praiseExample: 'Chất lượng thủ công tương xứng tầm giá (worth every penny)',
+    complaintExample: 'Giá cao khi cộng phí vận chuyển hoặc chưa xứng kỳ vọng',
   },
   {
-    aspect: 'Màu sắc thực tế',
-    praiseCount: 2940,
-    complaintCount: 680,
-    praiseExample: 'Màu men hỏa biến tự nhiên sang trọng',
-    complaintExample: 'Tông màu đậm hơn nhẹ so với ảnh quảng cáo',
+    aspect: 'Glaze Durability',
+    aspectVi: 'Độ bền kết cấu & Lớp men',
+    totalMentions: 264,
+    praiseCount: 114,
+    neutralCount: 21,
+    complaintCount: 129,
+    praiseExample: 'Lớp men mịn đều, độ hoàn thiện tốt (no chipping)',
+    complaintExample: 'Thành gốm mỏng hoặc còn vết nhám bề mặt (46.15%–55.17% phàn nàn)',
   },
   {
-    aspect: 'Đóng gói & Vận chuyển',
-    praiseCount: 2210,
-    complaintCount: 1180,
-    praiseExample: 'Bọc xốp định hình 2 lớp rất chắc chắn',
-    complaintExample: 'Bị sứt mẻ viền đĩa khi giao chặng dài',
+    aspect: 'Packaging',
+    aspectVi: 'Đóng gói & Vận chuyển',
+    totalMentions: 244,
+    praiseCount: 49,
+    neutralCount: 27,
+    complaintCount: 168,
+    praiseExample: 'Đóng gói hộp 2 lớp và xốp định hình giữ hàng nguyên vẹn',
+    complaintExample: 'Vỡ/nứt khi giao xuyên biên giới (71.95% ở Ly cốc, 71.88% ở Bát đĩa)',
   },
   {
-    aspect: 'Kích thước & Dung tích',
-    praiseCount: 1840,
-    complaintCount: 540,
-    praiseExample: 'Dung tích chuẩn cho trà và cà phê sáng',
-    complaintExample: 'Bát nhỏ hơn kỳ vọng so với ảnh phối cảnh',
-  },
-  {
-    aspect: 'Giá trị tương xứng giá',
-    praiseCount: 2760,
-    complaintCount: 310,
-    praiseExample: 'Chất lượng thủ công vượt trội trong tầm giá',
-    complaintExample: 'Phí vận chuyển quốc tế làm tổng đơn cao',
+    aspect: 'Heat/Dishwasher',
+    aspectVi: 'Chịu nhiệt & Máy rửa bát',
+    totalMentions: 201,
+    praiseCount: 132,
+    neutralCount: 18,
+    complaintCount: 51,
+    praiseExample: 'An toàn máy rửa bát/lò vi sóng (57.14%–70.18% khen ngợi)',
+    complaintExample: 'Không dùng được trong máy rửa bát như mô tả (not_dishwasher)',
   },
 ];
 
 export const REVIEW_SAMPLES: CustomerReviewSample[] = [
   {
     id: 'rv-101',
-    countryCode: 'US',
-    categoryId: 'decor',
+    countryCode: 'USA',
+    categoryId: 'VASE_DECOR',
     platform: 'Etsy',
-    productName: 'Bình gốm Stoneware dáng hữu cơ trắng ngà',
+    productName: 'Bình gốm nghệ thuật men mờ trắng tự nhiên',
     rating: 5,
     sentiment: 'positive',
-    confidencePct: 97,
-    aspectTags: ['Chất lượng men', 'Thiết kế', 'Đóng gói'],
+    confidencePct: 98,
+    aspectTags: ['Design & Color', 'Glaze Durability', 'Packaging'],
     reviewDate: '2025-11-12',
-    excerptVi:
-      'Bề mặt men mờ cực kỳ sang trọng, đóng gói xốp dày nên giao đến Texas nguyên vẹn 100%.',
-    excerptOrig:
-      'Gorgeous matte glaze and sculptural silhouette. Double-boxed foam kept it completely safe.',
+    excerptVi: 'Kiểu dáng tuyệt đẹp, men mịn đều, đóng gói kỹ nên giao đến an toàn.',
+    excerptOrig: 'The vase silhouette is beautiful and glaze is smooth, arrived intact.',
   },
   {
     id: 'rv-102',
-    countryCode: 'JP',
-    categoryId: 'tableware',
-    platform: 'Amazon',
-    productName: 'Bộ ấm chén gốm men tro phong cách Wabi-sabi',
-    rating: 5,
-    sentiment: 'positive',
-    confidencePct: 96,
-    aspectTags: ['Chất lượng men', 'Màu sắc thực tế'],
+    countryCode: 'USA',
+    categoryId: 'MUG_CUP',
+    platform: 'Etsy',
+    productName: 'Cốc sứ giữ nhiệt dùng cho máy rửa bát',
+    rating: 1,
+    sentiment: 'negative',
+    confidencePct: 97,
+    aspectTags: ['Packaging', 'Glaze Durability'],
     reviewDate: '2025-11-08',
-    excerptVi:
-      'Độ hoàn thiện tinh xảo, rót trà không nhỏ giọt, màu men tro rất hài hòa trên bàn gỗ.',
-    excerptOrig:
-      'Clean spout pour with zero drip. Natural ash glaze matches minimalist wooden tables beautifully.',
+    excerptVi: 'Sản phẩm bị vỡ tay cầm khi mở hộp do thiếu lớp xốp chống sốc.',
+    excerptOrig: 'Arrived broken at the handle due to thin packaging.',
   },
   {
     id: 'rv-103',
-    countryCode: 'DE',
-    categoryId: 'household',
-    platform: 'Amazon',
-    productName: 'Bộ 6 đĩa sứ trắng chịu nhiệt cao cấp',
-    rating: 2,
-    sentiment: 'negative',
-    confidencePct: 93,
-    aspectTags: ['Đóng gói & Vận chuyển'],
-    reviewDate: '2025-11-04',
-    excerptVi:
-      'Chất sứ đẹp nhưng 1 chiếc đĩa bị mẻ viền do thiếu vách ngăn carton giữa các đĩa.',
-    excerptOrig:
-      'Porcelain quality is solid, however one plate arrived chipped due to thin dividers between plates.',
-  },
-  {
-    id: 'rv-104',
-    countryCode: 'KR',
-    categoryId: 'household',
-    platform: 'Amazon',
-    productName: 'Set cốc & đĩa tráng miệng be mờ Home Café',
-    rating: 5,
-    sentiment: 'positive',
-    confidencePct: 95,
-    aspectTags: ['Thiết kế', 'Màu sắc thực tế', 'Giá trị'],
-    reviewDate: '2025-10-29',
-    excerptVi:
-      'Màu be chuẩn ảnh, viền đĩa lượn sóng rất xinh khi chụp ảnh đồ uống tại nhà.',
-    excerptOrig:
-      'Exact creamy beige tone as pictured. Love the subtle wavy rim for morning coffee.',
-  },
-  {
-    id: 'rv-105',
-    countryCode: 'FR',
-    categoryId: 'artisan',
+    countryCode: 'USA',
+    categoryId: 'TEA_SET',
     platform: 'Etsy',
-    productName: 'Đĩa gốm vẽ tay họa tiết xanh Olive',
-    rating: 3,
-    sentiment: 'neutral',
-    confidencePct: 89,
-    aspectTags: ['Thiết kế', 'Màu sắc thực tế', 'Kích thước'],
-    reviewDate: '2025-10-21',
-    excerptVi:
-      'Họa tiết vẽ tay rất có hồn nhưng đường kính thực tế nhỏ hơn khoảng 1.5cm so với hình dung.',
-    excerptOrig:
-      'Lovely hand-painted brushwork, though slightly smaller than it appeared in lifestyle photos.',
-  },
-  {
-    id: 'rv-106',
-    countryCode: 'GB',
-    categoryId: 'tableware',
-    platform: 'Amazon',
-    productName: 'Bộ ấm tách trà sứ xanh lam cổ điển',
-    rating: 5,
-    sentiment: 'positive',
-    confidencePct: 94,
-    aspectTags: ['Chất lượng men', 'Giá trị'],
-    reviewDate: '2025-10-18',
-    excerptVi:
-      'Sứ nhẹ, giữ nhiệt trà lâu, họa tiết lam sắc nét vượt mong đợi so với mức giá.',
-    excerptOrig:
-      'Lightweight porcelain retains heat well. Crisp cobalt pattern feels much pricier than it cost.',
-  },
-  {
-    id: 'rv-107',
-    countryCode: 'US',
-    categoryId: 'household',
-    platform: 'Amazon',
-    productName: 'Bộ bát ăn cơm Stoneware men nâu đất',
-    rating: 2,
-    sentiment: 'negative',
-    confidencePct: 91,
-    aspectTags: ['Màu sắc thực tế', 'Kích thước'],
-    reviewDate: '2025-10-14',
-    excerptVi:
-      'Màu nâu ngoài đời tối hơn ảnh mẫu và miệng bát hơi nông nếu dùng đựng súp.',
-    excerptOrig:
-      'Glaze arrived noticeably darker than the product photo and bowls feel a bit shallow for soup.',
-  },
-  {
-    id: 'rv-108',
-    countryCode: 'AU',
-    categoryId: 'decor',
-    platform: 'Etsy',
-    productName: 'Chậu gốm Terracotta chống thấm ngoài trời',
+    productName: 'Bộ ấm chén sứ trắng thủ công',
     rating: 5,
     sentiment: 'positive',
     confidencePct: 96,
-    aspectTags: ['Chất lượng men', 'Thiết kế'],
-    reviewDate: '2025-10-09',
-    excerptVi:
-      'Thành chậu dày dặn, lỗ thoát nước chuẩn và giữ màu đất nung rất đẹp dưới nắng.',
-    excerptOrig:
-      'Thick-walled stoneware with clean drainage hole. Warm terracotta finish holds up great outdoors.',
+    aspectTags: ['Heat/Dishwasher', 'Price/Value'],
+    reviewDate: '2025-11-04',
+    excerptVi: 'Giữ nhiệt tốt, vệ sinh dễ dàng, chất lượng rất xứng đáng với số tiền.',
+    excerptOrig: 'Retains heat well, easy to clean, worth every penny.',
+  },
+  {
+    id: 'rv-104',
+    countryCode: 'USA',
+    categoryId: 'DINNERWARE',
+    platform: 'Etsy',
+    productName: 'Bát ăn sứ phong cách tối giản',
+    rating: 3,
+    sentiment: 'neutral',
+    confidencePct: 92,
+    aspectTags: ['Design & Color', 'Packaging'],
+    reviewDate: '2025-10-29',
+    excerptVi: 'Chiếc bát rất đẹp nhưng một phụ kiện đi kèm bị móp nhẹ.',
+    excerptOrig: 'The bowl is beautiful, but one of the tools came damaged.',
   },
 ];

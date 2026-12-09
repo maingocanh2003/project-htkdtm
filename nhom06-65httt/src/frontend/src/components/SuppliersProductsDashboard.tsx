@@ -39,7 +39,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
   onDeleteProduct,
   onGoToDecision,
 }) => {
-  const [targetCountry, setTargetCountry] = useState<string>('US');
+  const [targetCountry, setTargetCountry] = useState<string>('USA');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,7 +50,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
   const [formState, setFormState] = useState({
     sku: '',
     name: '',
-    categoryId: 'decor' as Exclude<ProductCategoryId, 'all'>,
+    categoryId: 'VASE_DECOR' as Exclude<ProductCategoryId, 'all'>,
     supplierId: suppliers[0]?.id ?? '',
     color: 'Trắng ngà / Men mờ',
     shape: 'Tròn cổ điển',
@@ -132,7 +132,7 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
     setFormState({
       sku: `KS-NEW-${String(products.length + 1).padStart(2, '0')}`,
       name: '',
-      categoryId: 'decor',
+      categoryId: 'VASE_DECOR',
       supplierId: suppliers[0]?.id ?? '',
       color: 'Trắng ngà / Men mờ',
       shape: 'Tròn cổ điển',
@@ -178,14 +178,18 @@ export const SuppliersProductsDashboard: React.FC<SuppliersProductsDashboardProp
     const fitMap: Record<string, number> = editingProduct
       ? { ...editingProduct.marketFitByCountry, [targetCountry]: formState.targetFitScore }
       : {
-          US: 84,
-          JP: 82,
-          DE: 83,
-          FR: 81,
-          GB: 80,
-          KR: 85,
-          AU: 82,
-          CA: 81,
+          USA: 86,
+          IND: 82,
+          GBR: 84,
+          ITA: 81,
+          KOR: 85,
+          NLD: 82,
+          AUS: 83,
+          DNK: 80,
+          CHN: 78,
+          FRA: 84,
+          JPN: 83,
+          ESP: 80,
           [targetCountry]: formState.targetFitScore,
         };
 

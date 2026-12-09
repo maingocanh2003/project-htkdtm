@@ -115,8 +115,8 @@ export function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [schemaModalOpen, setSchemaModalOpen] = useState(false);
 
-  // Dashboard 1 Interactive Filters
-  const [selectedYear, setSelectedYear] = useState<number | 'all'>(2025);
+  // Dashboard 1 Interactive Filters (UN Comtrade & ITC Trade Map 2019–2023)
+  const [selectedYear, setSelectedYear] = useState<number | 'all'>(2023);
   const [selectedQuarter, setSelectedQuarter] = useState<QuarterFilter>('all');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
@@ -129,7 +129,7 @@ export function App() {
   const [supplierProducts, setSupplierProducts] = useState<SupplierProduct[]>(
     INITIAL_SUPPLIER_PRODUCTS
   );
-  const [decisionCountry, setDecisionCountry] = useState<string>('US');
+  const [decisionCountry, setDecisionCountry] = useState<string>('USA');
 
   const handleAddProduct = (product: SupplierProduct) => {
     setSupplierProducts((prev) => [product, ...prev]);
@@ -152,7 +152,7 @@ export function App() {
   };
 
   const resetFilters = () => {
-    setSelectedYear(2025);
+    setSelectedYear(2023);
     setSelectedQuarter('all');
     setSelectedCategory('all');
     setSelectedCountries([]);
@@ -189,24 +189,24 @@ export function App() {
     const totalVol = countryRows.reduce((s, r) => s + r.importVolumeTons, 0);
 
     const weightedGrowth =
-      totalPrevVal > 0 && selectedYear !== 2021
+      totalPrevVal > 0 && selectedYear !== 2019
         ? ((totalVal - totalPrevVal) / totalPrevVal) * 100
-        : countryRows.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(countryRows.length, 1);
+        : countryRows.reduce((s, r) => s + r.cagr1923Pct, 0) / Math.max(countryRows.length, 1);
 
     const avgGrowth =
       selectedYear === 'all'
-        ? countryRows.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(countryRows.length, 1)
+        ? countryRows.reduce((s, r) => s + r.cagr1923Pct, 0) / Math.max(countryRows.length, 1)
         : weightedGrowth;
 
-    const topByValue = countryRows[0];
-    const fastestGrowing = [...countryRows].sort((a, b) => b.yoyGrowthPct - a.yoyGrowthPct)[0];
+    const topByValue = [...countryRows].sort((a, b) => b.importValueUsdM - a.importValueUsdM)[0];
+    const fastestGrowing = [...countryRows].sort((a, b) => b.cagr1923Pct - a.cagr1923Pct)[0];
 
     const avgSearch =
       countryRows.length > 0
-        ? Math.round(
+        ? (
             countryRows.reduce((s, r) => s + r.avgSearchIndex, 0) / countryRows.length
-          )
-        : 0;
+          ).toFixed(2)
+        : '0.00';
 
     const avgVnShare =
       countryRows.length > 0
@@ -248,7 +248,7 @@ export function App() {
       'GiaTriNK_TrieuUSD',
       'KhoiLuong_Tan',
       'TangTruong_YoY_Pct',
-      'CAGR_21_25_Pct',
+      'CAGR_19_23_Pct',
       'GoogleTrends',
       'ThiPhanVN_Pct',
       'NhomNoiBat',
@@ -261,7 +261,7 @@ export function App() {
         r.importValueUsdM,
         r.importVolumeTons,
         r.yoyGrowthPct,
-        r.cagr2125Pct,
+        r.cagr1923Pct,
         r.avgSearchIndex,
         r.avgVnSharePct,
         r.topCategory.shortName,
@@ -279,7 +279,7 @@ export function App() {
   };
 
   const hasCustomFilter =
-    selectedYear !== 2025 ||
+    selectedYear !== 2023 ||
     selectedQuarter !== 'all' ||
     selectedCategory !== 'all' ||
     selectedCountries.length > 0;
@@ -503,7 +503,7 @@ export function App() {
                         }
                         className="bg-transparent font-semibold text-slate-900 tabular-nums focus:outline-hidden"
                       >
-                        <option value="all">2021–2025</option>
+                        <option value="all">2019–2023</option>
                         {[...AVAILABLE_YEARS].reverse().map((yr) => (
                           <option key={yr} value={yr}>
                             {yr}
@@ -594,19 +594,19 @@ export function App() {
 
                 <KpiCard
                   title="Tốc độ tăng trưởng TB"
-                  value={`+${kpiStats.avgGrowth}%`}
+                  value={`${kpiStats.avgGrowth >= 0 ? '+' : ''}${kpiStats.avgGrowth}%`}
                   subtitle={
                     kpiStats.fastestGrowing ? (
                       <span className="inline-flex items-center gap-1.5">
                         <CountryFlag code={kpiStats.fastestGrowing.country.code} size={14} />
-                        <span>{kpiStats.fastestGrowing.country.name} tăng nhanh nhất</span>
+                        <span>{kpiStats.fastestGrowing.country.name} tăng nhanh nhất (CAGR)</span>
                       </span>
                     ) : (
                       'Theo kỳ đã chọn'
                     )
                   }
-                  delta={kpiStats.fastestGrowing?.yoyGrowthPct ?? null}
-                  deltaLabel="đỉnh YoY"
+                  delta={kpiStats.fastestGrowing?.cagr1923Pct ?? null}
+                  deltaLabel="CAGR 19–23"
                   icon={<TrendingUp className="h-4.5 w-4.5" />}
                   sparkline={kpiStats.sparkGrowth}
                 />
@@ -628,18 +628,18 @@ export function App() {
                       ? `${formatUsdMillions(kpiStats.topByValue.importValueUsdM)} • ${kpiStats.topByValue.marketSharePct}% thị phần`
                       : 'Chưa có dữ liệu'
                   }
-                  delta={kpiStats.topByValue?.yoyGrowthPct ?? null}
-                  deltaLabel="YoY"
+                  delta={kpiStats.topByValue?.cagr1923Pct ?? null}
+                  deltaLabel="CAGR 19–23"
                   icon={<Globe2 className="h-4.5 w-4.5" />}
                 />
 
                 <KpiCard
-                  title="Quan tâm tìm kiếm & Thị phần VN"
-                  value={`${kpiStats.avgSearch}/100`}
+                  title="Google Trends TB & Thị phần"
+                  value={`${kpiStats.avgSearch} đ`}
                   subtitle={
                     <span className="inline-flex items-center gap-1.5">
                       <CountryFlag code="VN" size={14} />
-                      <span>Thị phần VN bình quân: {kpiStats.avgVnShare}%</span>
+                      <span>15,665 bản ghi • 224 quốc gia đối tác</span>
                     </span>
                   }
                   icon={<Activity className="h-4.5 w-4.5" />}
@@ -660,21 +660,18 @@ export function App() {
                         <CountryFlag code={kpiStats.topByValue.country.code} size={13} />
                         {kpiStats.topByValue.country.name}
                       </strong>{' '}
-                      dẫn đầu quy mô ({formatUsdMillions(kpiStats.topByValue.importValueUsdM)}, chiếm{' '}
-                      {kpiStats.topByValue.marketSharePct}% với nhóm{' '}
-                      <strong className="text-slate-800">
-                        {kpiStats.topByValue.topCategory.shortName}
-                      </strong>
-                      ), trong khi{' '}
+                      dẫn đầu tuyệt đối (<strong>{formatUsdMillions(kpiStats.topByValue.importValueUsdM)}</strong>, chiếm{' '}
+                      <strong>{kpiStats.topByValue.marketSharePct}%</strong> thị phần XK gốm sứ VN, điểm tiềm năng{' '}
+                      <strong>{kpiStats.topByValue.potentialScore}</strong>), trong khi{' '}
                       <strong className="inline-flex items-center gap-1 text-slate-900">
                         <CountryFlag code={kpiStats.fastestGrowing.country.code} size={13} />
                         {kpiStats.fastestGrowing.country.name}
                       </strong>{' '}
-                      bứt phá nhanh nhất (
+                      tăng trưởng kép nhanh nhất (
                       <strong className="text-emerald-700">
-                        +{kpiStats.fastestGrowing.yoyGrowthPct}% YoY
+                        +{kpiStats.fastestGrowing.cagr1923Pct}% CAGR 19–23
                       </strong>
-                      , Trends {kpiStats.fastestGrowing.avgSearchIndex}/100).
+                      , điểm tiềm năng {kpiStats.fastestGrowing.potentialScore}).
                     </p>
                   </div>
                   <button

@@ -12,76 +12,72 @@ import {
   ThumbsUp,
 } from 'lucide-react';
 import {
-  COUNTRIES,
   PRODUCT_CATEGORIES,
   ProductCategoryId,
 } from '../data/marketOverviewData';
 import {
   ASPECT_SENTIMENTS,
-  COUNTRY_SENTIMENTS,
   NLP_MODEL_EVALUATION,
+  PRODUCT_LINE_SENTIMENTS,
   REVIEW_SAMPLES,
+  SENTIMENT_DATASET_SUMMARY,
   SentimentLabel,
 } from '../data/sentimentData';
 import { KpiCard } from './KpiCard';
 import { CountryFlag } from './CountryFlag';
 
 export const CustomerSentimentDashboard: React.FC = () => {
-  const [selectedCountry, setSelectedCountry] = useState<string>('all');
   const [selectedCategory, setSelectedCategory] = useState<ProductCategoryId>('all');
+  const [selectedPlatform, setSelectedPlatform] = useState<'all' | 'Etsy' | 'Amazon'>('all');
   const [selectedSentiment, setSelectedSentiment] = useState<'all' | SentimentLabel>('all');
 
   const hasCustomFilter =
-    selectedCountry !== 'all' || selectedCategory !== 'all' || selectedSentiment !== 'all';
+    selectedCategory !== 'all' || selectedPlatform !== 'all' || selectedSentiment !== 'all';
 
   const resetFilters = () => {
-    setSelectedCountry('all');
     setSelectedCategory('all');
+    setSelectedPlatform('all');
     setSelectedSentiment('all');
   };
 
-  const activeCountries = useMemo(() => {
-    return selectedCountry === 'all'
-      ? COUNTRY_SENTIMENTS
-      : COUNTRY_SENTIMENTS.filter((c) => c.countryCode === selectedCountry);
-  }, [selectedCountry]);
+  const filteredLines = useMemo(() => {
+    return PRODUCT_LINE_SENTIMENTS.filter((item) => {
+      const catOk = selectedCategory === 'all' || item.categoryId === selectedCategory;
+      const platOk = selectedPlatform === 'all' || item.platform === selectedPlatform;
+      return catOk && platOk;
+    });
+  }, [selectedCategory, selectedPlatform]);
 
   const kpis = useMemo(() => {
-    const totalReviews = activeCountries.reduce((s, c) => s + c.totalReviews, 0);
-    const weightedRating =
+    const totalReviews = filteredLines.reduce((s, r) => s + r.totalReviews, 0);
+    const pos = filteredLines.reduce((s, r) => s + r.positiveCount, 0);
+    const neu = filteredLines.reduce((s, r) => s + r.neutralCount, 0);
+    const neg = filteredLines.reduce((s, r) => s + r.negativeCount, 0);
+    const avgRating =
       totalReviews > 0
-        ? activeCountries.reduce((s, c) => s + c.avgRating * c.totalReviews, 0) / totalReviews
-        : 0;
-    const weightedPos =
-      totalReviews > 0
-        ? activeCountries.reduce((s, c) => s + c.positivePct * c.totalReviews, 0) / totalReviews
-        : 0;
-    const weightedNeu =
-      totalReviews > 0
-        ? activeCountries.reduce((s, c) => s + c.neutralPct * c.totalReviews, 0) / totalReviews
-        : 0;
-    const weightedNeg =
-      totalReviews > 0
-        ? activeCountries.reduce((s, c) => s + c.negativePct * c.totalReviews, 0) / totalReviews
+        ? filteredLines.reduce((s, r) => s + r.avgRating * r.totalReviews, 0) / totalReviews
         : 0;
 
     return {
       totalReviews,
-      avgRating: weightedRating.toFixed(2),
-      positivePct: Number(weightedPos.toFixed(1)),
-      neutralPct: Number(weightedNeu.toFixed(1)),
-      negativePct: Number(weightedNeg.toFixed(1)),
+      avgRating: avgRating.toFixed(2),
+      positiveCount: pos,
+      neutralCount: neu,
+      negativeCount: neg,
+      positivePct: totalReviews > 0 ? Number(((pos / totalReviews) * 100).toFixed(2)) : 0,
+      neutralPct: totalReviews > 0 ? Number(((neu / totalReviews) * 100).toFixed(2)) : 0,
+      negativePct: totalReviews > 0 ? Number(((neg / totalReviews) * 100).toFixed(2)) : 0,
     };
-  }, [activeCountries]);
+  }, [filteredLines]);
 
   const filteredReviews = useMemo(() => {
     return REVIEW_SAMPLES.filter((r) => {
-      const cOk = selectedCountry === 'all' || r.countryCode === selectedCountry;
       const catOk = selectedCategory === 'all' || r.categoryId === selectedCategory;
+      const platOk = selectedPlatform === 'all' || r.platform === selectedPlatform;
       const sOk = selectedSentiment === 'all' || r.sentiment === selectedSentiment;
-      return cOk && catOk && sOk;
+      return catOk && platOk && sOk;
     });
-  }, [selectedCountry, selectedCategory, selectedSentiment]);
+  }, [selectedCategory, selectedPlatform, selectedSentiment]);
 
   const maxAspectCount = Math.max(
     ...ASPECT_SENTIMENTS.map((a) => Math.max(a.praiseCount, a.complaintCount)),
@@ -99,37 +95,42 @@ export const CustomerSentimentDashboard: React.FC = () => {
               Bộ lọc đánh giá:
             </span>
 
-            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
-              {selectedCountry !== 'all' && <CountryFlag code={selectedCountry} size={14} />}
-              <span className="font-medium text-slate-500">Thị trường:</span>
-              <select
-                value={selectedCountry}
-                onChange={(e) => setSelectedCountry(e.target.value)}
-                className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
-              >
-                <option value="all">Tất cả 8 quốc gia</option>
-                {COUNTRIES.map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs">
+              <CountryFlag code="USA" size={14} />
+              <span className="font-semibold text-slate-900">Hoa Kỳ (USA • 1,186 reviews)</span>
             </div>
 
             <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs">
-              <span className="font-medium text-slate-500">Nhóm SP:</span>
+              <span className="font-medium text-slate-500">Dòng SP:</span>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value as ProductCategoryId)}
                 className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
               >
-                <option value="all">Tất cả nhóm SP</option>
+                <option value="all">Tất cả 4 dòng SP</option>
                 {PRODUCT_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.shortName}
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="inline-flex h-8.5 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
+              {(['all', 'Etsy', 'Amazon'] as const).map((plat) => (
+                <button
+                  key={plat}
+                  type="button"
+                  onClick={() => setSelectedPlatform(plat)}
+                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                    selectedPlatform === plat
+                      ? 'bg-white text-slate-900 shadow-2xs font-semibold'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {plat === 'all' ? 'Tất cả sàn' : plat}
+                </button>
+              ))}
             </div>
 
             <div className="inline-flex h-8.5 items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
@@ -145,7 +146,7 @@ export const CustomerSentimentDashboard: React.FC = () => {
                   key={s.id}
                   type="button"
                   onClick={() => setSelectedSentiment(s.id)}
-                  className={`rounded-md px-2.5 py-1 font-medium transition ${
+                  className={`rounded-md px-2 py-1 font-medium transition ${
                     selectedSentiment === s.id
                       ? 'bg-white text-slate-900 shadow-2xs font-semibold'
                       : 'text-slate-500 hover:text-slate-800'
@@ -173,34 +174,30 @@ export const CustomerSentimentDashboard: React.FC = () => {
       {/* Row 1: 4 Clean KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          title="Điểm đánh giá trung bình"
+          title="Điểm sao TB (1,186 reviews)"
           value={`${kpis.avgRating} / 5.0`}
-          subtitle={`Tổng hợp ${kpis.totalReviews.toLocaleString('en-US')} đánh giá quốc tế`}
+          subtitle={`Tổng ${kpis.totalReviews.toLocaleString('en-US')} đánh giá thực tế Amazon & Etsy`}
           icon={<Star className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
           title="Tỷ lệ cảm xúc Tích cực"
           value={`${kpis.positivePct}%`}
-          subtitle={`Trung lập chiếm ${kpis.neutralPct}% tổng phản hồi`}
-          delta={3.4}
-          deltaLabel="so với quý trước"
+          subtitle={`${kpis.positiveCount} Tích cực • ${kpis.neutralCount} Trung lập (${kpis.neutralPct}%)`}
           icon={<SmilePlus className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
           title="Tỷ lệ cảm xúc Tiêu cực"
           value={`${kpis.negativePct}%`}
-          subtitle="Tập trung phàn nàn: mẻ viền khi vận chuyển"
-          delta={-1.8}
-          deltaLabel="giảm phàn nàn"
+          subtitle={`${kpis.negativeCount} đánh giá tiêu cực (ưu tiên khắc phục đóng gói)`}
           icon={<AlertTriangle className="h-4.5 w-4.5" />}
         />
 
         <KpiCard
-          title="Độ chính xác AI/NLP (Test)"
+          title="Hiệu năng AI/NLP (Test 238)"
           value={`${NLP_MODEL_EVALUATION.macroF1Pct}% F1`}
-          subtitle={`Accuracy ${NLP_MODEL_EVALUATION.accuracyPct}% • Precision ${NLP_MODEL_EVALUATION.precisionPct}%`}
+          subtitle={`Accuracy ${NLP_MODEL_EVALUATION.accuracyPct}% • ABSA Joint ${NLP_MODEL_EVALUATION.absaJointF1}%`}
           icon={<BrainCircuit className="h-4.5 w-4.5" />}
         />
       </section>
@@ -213,59 +210,58 @@ export const CustomerSentimentDashboard: React.FC = () => {
             Key Insight
           </span>
           <p className="tabular-nums">
-            Khách hàng đánh giá rất cao <strong className="text-slate-900">chất lượng men (90.7% khen ngợi)</strong> và{' '}
-            <strong className="text-slate-900">thiết kế kiểu dáng (93.1% khen ngợi)</strong>; điểm nghẽn lớn nhất cần yêu cầu nhà cung cấp khắc phục là{' '}
-            <strong className="text-rose-700">đóng gói chống sốc</strong> (chiếm 34.5% tổng số phàn nàn).
+            Trong <strong className="text-slate-900">1,818 lượt khía cạnh</strong> trích xuất từ{' '}
+            <strong className="text-slate-900">1,186 đánh giá</strong>,{' '}
+            <strong className="text-emerald-700">Chịu nhiệt & Máy rửa bát</strong> đạt tỷ lệ khen cao nhất (57.1%–70.2%), trong khi{' '}
+            <strong className="text-rose-700">Đóng gói vận chuyển (Packaging)</strong> là cảnh báo số 1 với 71.95% phàn nàn ở Ly cốc sứ và 71.88% ở Bát đĩa.
           </p>
         </div>
       </section>
 
-      {/* Row 2: Sentiment by Country (7 cols) + AI/NLP Model Evaluation (5 cols) */}
+      {/* Row 2: Sentiment by Product Line (7 cols) + AI/NLP Model Evaluation (5 cols) */}
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                Phân bố Cảm xúc & Điểm đánh giá theo Quốc gia
+                Phân bố Cảm xúc theo Sàn TMĐT & Dòng sản phẩm
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                Kết quả phân loại 3 lớp cảm xúc từ mô hình AI/NLP
+                Số liệu tổng hợp thực tế từ 1,186 bình luận trên Etsy (1,184) và Amazon (2)
               </p>
             </div>
             <div className="flex items-center gap-3 text-[11px] font-medium text-slate-600">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Tích cực
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Positive ({SENTIMENT_DATASET_SUMMARY.positivePct}%)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-slate-300" /> Trung lập
+                <span className="h-2 w-2 rounded-full bg-slate-300" /> Neutral ({SENTIMENT_DATASET_SUMMARY.neutralPct}%)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-rose-500" /> Tiêu cực
+                <span className="h-2 w-2 rounded-full bg-rose-500" /> Negative ({SENTIMENT_DATASET_SUMMARY.negativePct}%)
               </span>
             </div>
           </div>
 
           <div className="mt-4 space-y-3 tabular-nums">
-            {COUNTRY_SENTIMENTS.map((item) => {
-              const country = COUNTRIES.find((c) => c.code === item.countryCode)!;
-              const isSelected = selectedCountry === item.countryCode;
+            {filteredLines.map((item) => {
+              const neuPct =
+                item.totalReviews > 0
+                  ? (item.neutralCount / item.totalReviews) * 100
+                  : 0;
               return (
-                <button
-                  key={item.countryCode}
-                  type="button"
-                  onClick={() =>
-                    setSelectedCountry(isSelected ? 'all' : item.countryCode)
-                  }
-                  className={`block w-full rounded-lg p-2 text-left transition ${
-                    isSelected ? 'bg-indigo-50/70 ring-1 ring-indigo-200' : 'hover:bg-slate-50'
-                  }`}
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-slate-100 bg-slate-50/50 p-3"
                 >
-                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="inline-flex items-center gap-2 font-semibold text-slate-800">
-                      <CountryFlag code={item.countryCode} size={16} />
-                      <span>{country.name}</span>
+                      <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                        {item.platform}
+                      </span>
+                      <span>{item.categoryName}</span>
                       <span className="text-[11px] font-normal text-slate-400">
-                        ({item.totalReviews.toLocaleString('en-US')} lượt)
+                        ({item.totalReviews} lượt)
                       </span>
                     </span>
                     <div className="flex items-center gap-3">
@@ -273,29 +269,29 @@ export const CustomerSentimentDashboard: React.FC = () => {
                         <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                         {item.avgRating.toFixed(2)}
                       </span>
-                      <span className="w-12 text-right font-semibold text-emerald-700">
-                        {item.positivePct}%
+                      <span className="text-emerald-700 font-semibold">
+                        +{item.positivePct.toFixed(2)}%
                       </span>
-                      <span className="w-11 text-right font-medium text-rose-600">
-                        {item.negativePct}%
+                      <span className="text-rose-600 font-semibold">
+                        -{item.negativePct.toFixed(2)}%
                       </span>
                     </div>
                   </div>
-                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70">
                     <div
                       className="h-full bg-emerald-500"
                       style={{ width: `${item.positivePct}%` }}
                     />
                     <div
                       className="h-full bg-slate-300"
-                      style={{ width: `${item.neutralPct}%` }}
+                      style={{ width: `${neuPct}%` }}
                     />
                     <div
                       className="h-full bg-rose-500"
                       style={{ width: `${item.negativePct}%` }}
                     />
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -310,50 +306,52 @@ export const CustomerSentimentDashboard: React.FC = () => {
               </span>
               <div>
                 <h3 className="font-display text-sm font-bold text-slate-900">
-                  Đánh giá Mô hình AI/NLP trên Tập kiểm thử
+                  Kết quả Huấn luyện & Kiểm thử AI/NLP
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  {NLP_MODEL_EVALUATION.modelName} • {NLP_MODEL_EVALUATION.datasetSplit}
+                  {NLP_MODEL_EVALUATION.modelName}
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 grid grid-cols-4 gap-2 tabular-nums">
-              {[
-                { label: 'Accuracy', val: `${NLP_MODEL_EVALUATION.accuracyPct}%` },
-                { label: 'Macro F1', val: `${NLP_MODEL_EVALUATION.macroF1Pct}%` },
-                { label: 'Precision', val: `${NLP_MODEL_EVALUATION.precisionPct}%` },
-                { label: 'Recall', val: `${NLP_MODEL_EVALUATION.recallPct}%` },
-              ].map((m) => (
+            <div className="mt-3.5 grid grid-cols-3 gap-2 tabular-nums">
+              {NLP_MODEL_EVALUATION.cvComparison.map((cv) => (
                 <div
-                  key={m.label}
-                  className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-2.5 text-center"
+                  key={cv.model}
+                  className={`rounded-lg border p-2 text-center ${
+                    cv.selected
+                      ? 'border-indigo-300 bg-indigo-50/70'
+                      : 'border-slate-200/80 bg-slate-50/60'
+                  }`}
                 >
-                  <p className="text-[10px] font-semibold text-slate-500 uppercase">{m.label}</p>
-                  <p className="mt-0.5 font-display text-sm font-bold text-indigo-700">{m.val}</p>
+                  <p className="truncate text-[10px] font-semibold text-slate-600">{cv.model}</p>
+                  <p className="mt-0.5 font-display text-sm font-bold text-slate-900">
+                    {cv.cvF1.toFixed(2)}%
+                  </p>
+                  <p className="text-[10px] text-slate-400">CV ±{cv.std}%</p>
                 </div>
               ))}
             </div>
 
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-3.5 overflow-x-auto">
               <table className="w-full border-collapse text-left text-xs tabular-nums">
                 <thead>
                   <tr className="border-y border-slate-200 bg-slate-50 text-[10px] font-semibold text-slate-500 uppercase">
-                    <th className="px-2.5 py-2">Lớp cảm xúc</th>
-                    <th className="px-2.5 py-2 text-right">Precision</th>
-                    <th className="px-2.5 py-2 text-right">Recall</th>
-                    <th className="px-2.5 py-2 text-right">F1-Score</th>
-                    <th className="px-2.5 py-2 text-right">Support</th>
+                    <th className="px-2 py-2">Lớp (Test 238)</th>
+                    <th className="px-2 py-2 text-right">Precision</th>
+                    <th className="px-2 py-2 text-right">Recall</th>
+                    <th className="px-2 py-2 text-right">F1-Score</th>
+                    <th className="px-2 py-2 text-right">N</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {NLP_MODEL_EVALUATION.perClass.map((cls) => (
                     <tr key={cls.label}>
-                      <td className="px-2.5 py-2 font-semibold text-slate-800">{cls.label}</td>
-                      <td className="px-2.5 py-2 text-right text-slate-600">{cls.precision}%</td>
-                      <td className="px-2.5 py-2 text-right text-slate-600">{cls.recall}%</td>
-                      <td className="px-2.5 py-2 text-right font-bold text-indigo-700">{cls.f1}%</td>
-                      <td className="px-2.5 py-2 text-right text-slate-500">{cls.support}</td>
+                      <td className="px-2 py-2 font-semibold text-slate-800">{cls.label}</td>
+                      <td className="px-2 py-2 text-right text-slate-600">{cls.precision.toFixed(2)}%</td>
+                      <td className="px-2 py-2 text-right text-slate-600">{cls.recall.toFixed(2)}%</td>
+                      <td className="px-2 py-2 text-right font-bold text-indigo-700">{cls.f1.toFixed(2)}%</td>
+                      <td className="px-2 py-2 text-right text-slate-500">{cls.support}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -361,21 +359,22 @@ export const CustomerSentimentDashboard: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600">
-            Mô hình đạt độ tin cậy cao nhất ở lớp <strong className="text-emerald-700">Tích cực (94.9% F1)</strong> và{' '}
-            <strong className="text-rose-700">Tiêu cực (92.0% F1)</strong>, đảm bảo phát hiện chính xác các sản phẩm có lỗi chất lượng trước khi tái đặt hàng.
+          <div className="mt-3.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-600 tabular-nums">
+            Đối chiếu sao thực tế trên tập test: <strong>Negative 1.54★</strong> (94) •{' '}
+            <strong>Neutral 2.98★</strong> (52) • <strong>Positive 4.42★</strong> (92). ABSA Detection F1:{' '}
+            <strong className="text-indigo-700">100.00%</strong>.
           </div>
         </div>
       </section>
 
-      {/* Row 3: Aspect-Based Praise vs Complaint Extraction */}
+      {/* Row 3: Aspect-Based Praise vs Complaint Extraction (1,818 aspect records) */}
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
         <div>
           <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-            Trích xuất Đặc điểm được Khen ngợi & Phàn nàn (Aspect Sentiment)
+            Trích xuất 5 Khía cạnh Khen ngợi & Phàn nàn (ABSA • 1,818 lượt đề cập)
           </h3>
           <p className="mt-0.5 text-xs text-slate-500">
-            So sánh số lượt nhắc tích cực (bên phải) và tiêu cực (bên trái) trên từng thuộc tính sản phẩm
+            So sánh số lượt nhắc tích cực (bên phải) và tiêu cực (bên trái) trên từng khía cạnh chất lượng
           </p>
         </div>
 
@@ -389,9 +388,15 @@ export const CustomerSentimentDashboard: React.FC = () => {
                 className="grid grid-cols-1 items-center gap-3 rounded-lg border border-slate-100 bg-slate-50/40 p-3 lg:grid-cols-12"
               >
                 <div className="lg:col-span-3">
-                  <p className="text-xs font-bold text-slate-900">{asp.aspect}</p>
+                  <p className="text-xs font-bold text-slate-900">
+                    {asp.aspectVi}{' '}
+                    <span className="font-mono text-[10px] font-normal text-slate-400">
+                      ({asp.aspect})
+                    </span>
+                  </p>
                   <p className="mt-0.5 text-[11px] text-slate-500">
-                    Khen: <strong className="text-emerald-700">{asp.praiseCount}</strong> • Chê:{' '}
+                    Tổng {asp.totalMentions} • Khen: <strong className="text-emerald-700">{asp.praiseCount}</strong> • Trung lập:{' '}
+                    <strong>{asp.neutralCount}</strong> • Chê:{' '}
                     <strong className="text-rose-600">{asp.complaintCount}</strong>
                   </p>
                 </div>
@@ -431,80 +436,75 @@ export const CustomerSentimentDashboard: React.FC = () => {
 
       {/* Row 4: Sample Annotated Reviews */}
       <section className="rounded-xl border border-[#E2E8F0] bg-white p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
-              <MessageSquareQuote className="h-3.5 w-3.5" />
-            </span>
-            <div>
-              <h3 className="font-display text-sm font-bold text-slate-900">
-                Mẫu Đánh giá Thực tế đã Gắn nhãn AI/NLP ({filteredReviews.length})
-              </h3>
-              <p className="text-xs text-slate-500">
-                Minh họa nội dung đánh giá khách hàng và từ khóa thuộc tính trích xuất
-              </p>
-            </div>
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-indigo-600">
+            <MessageSquareQuote className="h-3.5 w-3.5" />
+          </span>
+          <div>
+            <h3 className="font-display text-sm font-bold text-slate-900">
+              Mẫu Đánh giá Thực tế đã Gắn nhãn AI/NLP ({filteredReviews.length})
+            </h3>
+            <p className="text-xs text-slate-500">
+              Minh họa trích xuất mệnh đề khen/chê song song từ dữ liệu Amazon & Etsy
+            </p>
           </div>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {filteredReviews.map((rv) => {
-            const country = COUNTRIES.find((c) => c.code === rv.countryCode);
-            return (
-              <div
-                key={rv.id}
-                className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-slate-50/40 p-4"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900">
-                      <CountryFlag code={rv.countryCode} size={16} />
-                      <span>{country?.name}</span>
-                      <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
-                        {rv.platform}
-                      </span>
+          {filteredReviews.map((rv) => (
+            <div
+              key={rv.id}
+              className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-slate-50/40 p-4"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900">
+                    <CountryFlag code={rv.countryCode} size={16} />
+                    <span>Hoa Kỳ</span>
+                    <span className="rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                      {rv.platform}
                     </span>
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
-                        rv.sentiment === 'positive'
-                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'
-                          : rv.sentiment === 'negative'
-                            ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70'
-                            : 'bg-slate-100 text-slate-700'
-                      }`}
-                    >
-                      {rv.sentiment === 'positive'
-                        ? 'Tích cực'
+                  </span>
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                      rv.sentiment === 'positive'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70'
                         : rv.sentiment === 'negative'
-                          ? 'Tiêu cực'
-                          : 'Trung lập'}{' '}
-                      ({rv.confidencePct}%)
-                    </span>
-                  </div>
-
-                  <p className="mt-2 text-xs font-bold text-slate-900">{rv.productName}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-700">"{rv.excerptVi}"</p>
-                  <p className="mt-1 text-[11px] italic text-slate-400">"{rv.excerptOrig}"</p>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
-                  <div className="flex flex-wrap gap-1">
-                    {rv.aspectTags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
-                    {rv.rating}★ • {rv.reviewDate}
+                          ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/70'
+                          : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {rv.sentiment === 'positive'
+                      ? 'Positive'
+                      : rv.sentiment === 'negative'
+                        ? 'Negative'
+                        : 'Neutral'}{' '}
+                    ({rv.confidencePct}%)
                   </span>
                 </div>
+
+                <p className="mt-2 text-xs font-bold text-slate-900">{rv.productName}</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-700">"{rv.excerptVi}"</p>
+                <p className="mt-1 text-[11px] italic text-slate-400">"{rv.excerptOrig}"</p>
               </div>
-            );
-          })}
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                <div className="flex flex-wrap gap-1">
+                  {rv.aspectTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+                <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                  {rv.rating}★ • {rv.reviewDate}
+                </span>
+              </div>
+            </div>
+          ))}
 
           {filteredReviews.length === 0 && (
             <p className="col-span-2 py-6 text-center text-xs text-slate-400">

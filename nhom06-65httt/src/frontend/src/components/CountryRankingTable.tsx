@@ -16,7 +16,7 @@ interface CountryRankingTableProps {
 type SortKey =
   | 'importValueUsdM'
   | 'yoyGrowthPct'
-  | 'cagr2125Pct'
+  | 'cagr1923Pct'
   | 'avgSearchIndex'
   | 'avgVnSharePct'
   | 'potentialScore';
@@ -125,7 +125,7 @@ export const CountryRankingTable: React.FC<CountryRankingTableProps> = ({
                 <SortButton label="YoY (%)" column="yoyGrowthPct" />
               </th>
               <th className="px-3.5 py-2.5 text-right">
-                <SortButton label="CAGR 21-25" column="cagr2125Pct" />
+                <SortButton label="CAGR 19-23" column="cagr1923Pct" />
               </th>
               <th className="px-3.5 py-2.5 text-center">
                 <SortButton label="Google Trends" column="avgSearchIndex" />
@@ -179,18 +179,28 @@ export const CountryRankingTable: React.FC<CountryRankingTableProps> = ({
                     {row.yoyGrowthPct >= 0 ? `+${row.yoyGrowthPct}%` : `${row.yoyGrowthPct}%`}
                   </span>
                 </td>
-                <td className="px-3.5 py-3 text-right font-medium text-slate-700">
-                  +{row.cagr2125Pct}%
+                <td className="px-3.5 py-3 text-right">
+                  <span
+                    className={`inline-flex rounded-md px-1.5 py-0.5 font-semibold ${
+                      row.cagr1923Pct >= 0
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    {row.cagr1923Pct >= 0 ? `+${row.cagr1923Pct}%` : `${row.cagr1923Pct}%`}
+                  </span>
                 </td>
                 <td className="px-3.5 py-3">
                   <div className="mx-auto flex w-20 items-center gap-1.5">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-full rounded-full bg-indigo-500"
-                        style={{ width: `${row.avgSearchIndex}%` }}
+                        style={{ width: `${Math.min(100, row.avgSearchIndex * 6)}%` }}
                       />
                     </div>
-                    <span className="font-semibold text-slate-700">{row.avgSearchIndex}</span>
+                    <span className="font-semibold text-slate-700">
+                      {row.avgSearchIndex.toFixed(2)}
+                    </span>
                   </div>
                 </td>
                 <td className="px-3.5 py-3 text-right font-semibold text-indigo-700">
