@@ -22,17 +22,17 @@
 
 ## 3. Cấu Trúc Mã Nguồn Trong Thư Mục Nhóm
 
-Mã nguồn của nhóm phải được đặt trong thư mục này theo cấu trúc khuyến nghị:
-
 ```text
-<tennhom-tenlop>/
-├── danhsachnhom.md        # Tệp tin thông tin nhóm này
-├── README.md              # (Tùy chọn) Hướng dẫn cài đặt và chạy mã nguồn của riêng nhóm
-├── docs/                  # Tài liệu phân tích, thiết kế, báo cáo đồ án
-│   └── baocao.pdf
-└── src/                   # Mã nguồn của dự án
-    ├── backend/
-    └── frontend/
+nhom06-65httt/
+├── danhsachnhom.md        # Thông tin nhóm, phân công và hướng dẫn chạy hệ thống
+├── data/                  # Kho dữ liệu: raw/, processed/, quarantine/, integrated/ (37.216 bản ghi)
+├── docs/                  # Tài liệu phân tích nghiệp vụ, ERD, Star Schema, báo cáo đồ án
+└── src/                   # Toàn bộ mã nguồn dự án
+    ├── database/          # Script SQL khởi tạo 13 bảng OLTP ERD & 8 bảng OLAP Star Schema
+    ├── etl/               # Pipeline thu thập, chuẩn hóa dữ liệu & db_loader.py nạp PostgreSQL
+    ├── ai_nlp/            # Mô hình AI/NLP phân loại cảm xúc (CalibratedLinearSVC) & trích xuất khía cạnh ABSA
+    ├── backend/           # FastAPI Backend REST API kết nối CSDL PostgreSQL / AI-NLP với Frontend
+    └── frontend/          # Website React + TypeScript + Vite (4 Dashboard BI & Module DSS Đề xuất đặt hàng)
 ```
 
 ---
@@ -41,12 +41,27 @@ Mã nguồn của nhóm phải được đặt trong thư mục này theo cấu 
 
 ### 4.1. Môi trường yêu cầu
 
-- Hệ điều hành: [Ví dụ: Windows 10/11, Ubuntu 22.04]
-- Nền tảng thực thi: [Ví dụ: Node.js >= 18.x, Python >= 3.10, JDK >= 17]
-- Cơ sở dữ liệu: [Ví dụ: PostgreSQL 15, MySQL 8.0, MongoDB 6.0]
+- **Hệ điều hành:** Windows 10/11, macOS hoặc Ubuntu 22.04+
+- **Nền tảng thực thi:** Python >= 3.10, Node.js >= 18.x
+- **Cơ sở dữ liệu:** PostgreSQL >= 15 (`ceramic_bi_db`)
 
 ### 4.2. Các bước cài đặt và khởi chạy
 
-1. Bước 1: Thiết lập cấu hình môi trường (sao chép tệp cấu hình mẫu và điền tham số).
-2. Bước 2: Cài đặt các gói phụ thuộc.
-3. Bước 3: Khởi chạy ứng dụng.
+1. **Bước 1: Khởi tạo CSDL PostgreSQL và nạp dữ liệu sạch (`37.216` bản ghi vào 21 bảng OLTP & Star Schema)**
+   ```powershell
+   py nhom06-65httt\src\etl\db_loader.py --password "MAT_KHAU_POSTGRES_CUA_BAN"
+   ```
+2. **Bước 2: Khởi chạy FastAPI Backend Server (Cổng `8000`)**
+   ```powershell
+   cd nhom06-65httt
+   $env:PYTHONPATH = "."
+   py -m src.backend --port 8000 --reload
+   ```
+   *(Tài liệu Swagger API tương tác: `http://localhost:8000/docs`)*
+3. **Bước 3: Khởi chạy Giao diện React Frontend (Cổng `5173`)**
+   ```powershell
+   cd nhom06-65httt\src\frontend
+   npm install
+   npm run dev
+   ```
+   *(Truy cập giao diện hệ thống BI & DSS tại: `http://localhost:5173`)*

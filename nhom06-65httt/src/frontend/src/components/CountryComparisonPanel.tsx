@@ -1,21 +1,25 @@
 import React, { useState } from 'react';
 import { Globe2, Layers } from 'lucide-react';
 import {
-  COMPETITOR_SHARES,
+  CategoryMeta,
+  CompetitorShare,
   CountrySummaryRow,
-  PRODUCT_CATEGORIES,
   formatUsdMillions,
 } from '../data/marketOverviewData';
 import { CountryFlag } from './CountryFlag';
 
 interface CountryComparisonPanelProps {
   rows: CountrySummaryRow[];
+  categories: CategoryMeta[];
+  competitorShares: CompetitorShare[];
   highlightedCountry: string | null;
   onSelectCountry: (countryCode: string) => void;
 }
 
 export const CountryComparisonPanel: React.FC<CountryComparisonPanelProps> = ({
   rows,
+  categories,
+  competitorShares,
   highlightedCountry,
   onSelectCountry,
 }) => {
@@ -25,11 +29,11 @@ export const CountryComparisonPanel: React.FC<CountryComparisonPanelProps> = ({
   const maxCountryVal = Math.max(...topRows.map((r) => r.importValueUsdM), 1);
 
   const selectedCompetitorCountryCode =
-    highlightedCountry && COMPETITOR_SHARES.some((c) => c.countryCode === highlightedCountry)
+    highlightedCountry && competitorShares.some((c) => c.countryCode === highlightedCountry)
       ? highlightedCountry
       : rows[0]?.country.code ?? 'US';
 
-  const competitorData = COMPETITOR_SHARES.find(
+  const competitorData = competitorShares.find(
     (c) => c.countryCode === selectedCompetitorCountryCode
   );
   const activeCountryMeta = rows.find(
@@ -56,8 +60,8 @@ export const CountryComparisonPanel: React.FC<CountryComparisonPanelProps> = ({
           </div>
           <p className="mt-1 text-xs text-slate-500">
             {activeTab === 'category'
-              ? 'Phân bổ giá trị nhập khẩu giữa 4 nhóm sản phẩm gốm sứ'
-              : 'Thị phần xuất khẩu của Việt Nam so với các quốc gia đối thủ'}
+              ? 'Phân bổ giá trị nhập khẩu giữa 4 nhóm sản phẩm gốm sứ từ PostgreSQL'
+              : 'Thị phần xuất khẩu của Việt Nam so với các quốc gia đối thủ (UN Comtrade & ITC)'}
           </p>
         </div>
 
@@ -90,7 +94,7 @@ export const CountryComparisonPanel: React.FC<CountryComparisonPanelProps> = ({
       {activeTab === 'category' ? (
         <div className="mt-4 flex flex-1 flex-col justify-between">
           <div className="mb-3 flex flex-wrap gap-3 text-xs">
-            {PRODUCT_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <span key={cat.id} className="inline-flex items-center gap-1.5 text-slate-600">
                 <span
                   className="h-2 w-2 rounded-[2px]"
@@ -124,8 +128,14 @@ export const CountryComparisonPanel: React.FC<CountryComparisonPanelProps> = ({
                       <span className="font-bold text-slate-900">
                         {formatUsdMillions(row.importValueUsdM)}
                       </span>
-                      <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        +{row.yoyGrowthPct}%
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                          row.yoyGrowthPct >= 0
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        {row.yoyGrowthPct >= 0 ? `+${row.yoyGrowthPct}%` : `${row.yoyGrowthPct}%`}
                       </span>
                     </div>
                   </div>
@@ -135,7 +145,7 @@ export const CountryComparisonPanel: React.FC<CountryComparisonPanelProps> = ({
                       className="flex h-full overflow-hidden rounded-full transition-all duration-300"
                       style={{ width: `${Math.max(4, totalWidthPct)}%` }}
                     >
-                      {PRODUCT_CATEGORIES.map((cat) => {
+                      {categories.map((cat) => {
                         const catVal = row.categoryBreakdown[cat.id];
                         const segPct =
                           row.importValueUsdM > 0 ? (catVal / row.importValueUsdM) * 100 : 0;
