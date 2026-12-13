@@ -6,17 +6,36 @@ interface CountryFlagProps {
   className?: string;
 }
 
+const ISO3_TO_ISO2: Record<string, string> = {
+  USA: 'US',
+  GBR: 'GB',
+  KOR: 'KR',
+  AUS: 'AU',
+  FRA: 'FR',
+  JPN: 'JP',
+  DEU: 'DE',
+  IND: 'IN',
+  ITA: 'IT',
+  NLD: 'NL',
+  DNK: 'DK',
+  CHN: 'CN',
+  ESP: 'ES',
+  VNM: 'VN',
+};
+
 /**
- * Circular SVG country flag icons to ensure consistent, crisp rendering across all OSes
- * (avoiding Windows text fallback like "US", "KR").
+ * Circular SVG country flag icons supporting both ISO-2 and ISO-3 codes.
  */
 export const CountryFlag: React.FC<CountryFlagProps> = ({
   code,
   size = 18,
   className = '',
 }) => {
+  const upper = code.toUpperCase();
+  const norm = ISO3_TO_ISO2[upper] ?? upper;
+
   const renderFlagGraphic = () => {
-    switch (code.toUpperCase()) {
+    switch (norm) {
       case 'US':
         return (
           <>
@@ -35,6 +54,63 @@ export const CountryFlag: React.FC<CountryFlagProps> = ({
             <circle cx="3.5" cy="8.9" r="0.9" fill="#FFFFFF" />
             <circle cx="6.5" cy="8.9" r="0.9" fill="#FFFFFF" />
             <circle cx="9.5" cy="8.9" r="0.9" fill="#FFFFFF" />
+          </>
+        );
+      case 'IN':
+        return (
+          <>
+            <rect y="0" width="24" height="8" fill="#F97316" />
+            <rect y="8" width="24" height="8" fill="#FFFFFF" />
+            <rect y="16" width="24" height="8" fill="#16A34A" />
+            <circle cx="12" cy="12" r="2.6" fill="none" stroke="#1E3A8A" strokeWidth="1.1" />
+            <circle cx="12" cy="12" r="0.7" fill="#1E3A8A" />
+          </>
+        );
+      case 'IT':
+        return (
+          <>
+            <rect x="0" width="8" height="24" fill="#16A34A" />
+            <rect x="8" width="8" height="24" fill="#FFFFFF" />
+            <rect x="16" width="8" height="24" fill="#DC2626" />
+          </>
+        );
+      case 'NL':
+        return (
+          <>
+            <rect y="0" width="24" height="8" fill="#DC2626" />
+            <rect y="8" width="24" height="8" fill="#FFFFFF" />
+            <rect y="16" width="24" height="8" fill="#1D4ED8" />
+          </>
+        );
+      case 'DK':
+        return (
+          <>
+            <rect width="24" height="24" fill="#DC2626" />
+            <rect x="7" width="3.5" height="24" fill="#FFFFFF" />
+            <rect y="10.2" width="24" height="3.5" fill="#FFFFFF" />
+          </>
+        );
+      case 'CN':
+        return (
+          <>
+            <rect width="24" height="24" fill="#DC2626" />
+            <polygon
+              points="6.5,4.2 7.4,6.9 10.2,6.9 8,8.5 8.8,11.2 6.5,9.6 4.2,11.2 5,8.5 2.8,6.9 5.6,6.9"
+              fill="#FACC15"
+            />
+            <circle cx="12.2" cy="4.8" r="0.8" fill="#FACC15" />
+            <circle cx="13.6" cy="7" r="0.8" fill="#FACC15" />
+            <circle cx="13.2" cy="9.6" r="0.8" fill="#FACC15" />
+            <circle cx="11.4" cy="11.4" r="0.8" fill="#FACC15" />
+          </>
+        );
+      case 'ES':
+        return (
+          <>
+            <rect y="0" width="24" height="6" fill="#DC2626" />
+            <rect y="6" width="24" height="12" fill="#FACC15" />
+            <rect y="18" width="24" height="6" fill="#DC2626" />
+            <rect x="6.5" y="9" width="3.5" height="6" rx="1" fill="#B91C1C" />
           </>
         );
       case 'JP':
@@ -101,18 +177,6 @@ export const CountryFlag: React.FC<CountryFlagProps> = ({
             <circle cx="6.5" cy="17.5" r="1.8" fill="#FFFFFF" />
           </>
         );
-      case 'CA':
-        return (
-          <>
-            <rect x="0" width="6" height="24" fill="#DC2626" />
-            <rect x="6" width="12" height="24" fill="#FFFFFF" />
-            <rect x="18" width="6" height="24" fill="#DC2626" />
-            <path
-              d="M12,6 L13.2,9.4 L16.2,8.8 L14.5,11.6 L16.4,13 L13,13.6 L12.5,17 L11.5,17 L11,13.6 L7.6,13 L9.5,11.6 L7.8,8.8 L10.8,9.4 Z"
-              fill="#DC2626"
-            />
-          </>
-        );
       case 'VN':
         return (
           <>
@@ -128,7 +192,7 @@ export const CountryFlag: React.FC<CountryFlagProps> = ({
     }
   };
 
-  const clipId = `flag-clip-${code.toLowerCase()}`;
+  const clipId = `flag-clip-${norm.toLowerCase()}`;
 
   return (
     <svg

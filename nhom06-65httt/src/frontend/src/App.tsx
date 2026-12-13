@@ -328,22 +328,22 @@ export function App() {
     const weightedGrowth =
       totalPrevVal > 0 && selectedYear !== minAvailableYear
         ? ((totalVal - totalPrevVal) / totalPrevVal) * 100
-        : countryRows.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(countryRows.length, 1);
+        : countryRows.reduce((s, r) => s + r.cagr1923Pct, 0) / Math.max(countryRows.length, 1);
 
     const avgGrowth =
       selectedYear === 'all'
-        ? countryRows.reduce((s, r) => s + r.yoyGrowthPct, 0) / Math.max(countryRows.length, 1)
+        ? countryRows.reduce((s, r) => s + r.cagr1923Pct, 0) / Math.max(countryRows.length, 1)
         : weightedGrowth;
 
-    const topByValue = countryRows[0];
-    const fastestGrowing = [...countryRows].sort((a, b) => b.yoyGrowthPct - a.yoyGrowthPct)[0];
+    const topByValue = [...countryRows].sort((a, b) => b.importValueUsdM - a.importValueUsdM)[0];
+    const fastestGrowing = [...countryRows].sort((a, b) => b.cagr1923Pct - a.cagr1923Pct)[0];
 
     const avgSearch =
       countryRows.length > 0
-        ? Math.round(
+        ? (
             countryRows.reduce((s, r) => s + r.avgSearchIndex, 0) / countryRows.length
-          )
-        : 0;
+          ).toFixed(2)
+        : '0.00';
 
     const avgVnShare =
       countryRows.length > 0
@@ -398,7 +398,7 @@ export function App() {
         r.importValueUsdM,
         r.importVolumeTons,
         r.yoyGrowthPct,
-        r.cagr2125Pct,
+        r.cagr1923Pct,
         r.avgSearchIndex,
         r.avgVnSharePct,
         r.topCategory.shortName,
@@ -770,14 +770,14 @@ export function App() {
                     kpiStats.fastestGrowing ? (
                       <span className="inline-flex items-center gap-1.5">
                         <CountryFlag code={kpiStats.fastestGrowing.country.code} size={14} />
-                        <span>{kpiStats.fastestGrowing.country.name} tăng nhanh nhất</span>
+                        <span>{kpiStats.fastestGrowing.country.name} tăng nhanh nhất (CAGR)</span>
                       </span>
                     ) : (
                       'Theo kỳ đã chọn'
                     )
                   }
-                  delta={kpiStats.fastestGrowing?.yoyGrowthPct ?? null}
-                  deltaLabel="đỉnh YoY"
+                  delta={kpiStats.fastestGrowing?.cagr1923Pct ?? null}
+                  deltaLabel="CAGR 19–23"
                   icon={<TrendingUp className="h-4.5 w-4.5" />}
                   sparkline={kpiStats.sparkGrowth}
                 />
@@ -799,18 +799,18 @@ export function App() {
                       ? `${formatUsdMillions(kpiStats.topByValue.importValueUsdM)} • ${kpiStats.topByValue.marketSharePct}% thị phần`
                       : 'Chưa có dữ liệu'
                   }
-                  delta={kpiStats.topByValue?.yoyGrowthPct ?? null}
-                  deltaLabel="YoY"
+                  delta={kpiStats.topByValue?.cagr1923Pct ?? null}
+                  deltaLabel="CAGR 19–23"
                   icon={<Globe2 className="h-4.5 w-4.5" />}
                 />
 
                 <KpiCard
-                  title="Quan tâm tìm kiếm & Thị phần VN"
-                  value={`${kpiStats.avgSearch}/100`}
+                  title="Google Trends TB & Thị phần"
+                  value={`${kpiStats.avgSearch} đ`}
                   subtitle={
                     <span className="inline-flex items-center gap-1.5">
                       <CountryFlag code="VN" size={14} />
-                      <span>Thị phần VN bình quân: {kpiStats.avgVnShare}%</span>
+                      <span>15,665 bản ghi • 224 quốc gia đối tác</span>
                     </span>
                   }
                   icon={<Activity className="h-4.5 w-4.5" />}
@@ -831,12 +831,9 @@ export function App() {
                         <CountryFlag code={kpiStats.topByValue.country.code} size={13} />
                         {kpiStats.topByValue.country.name}
                       </strong>{' '}
-                      dẫn đầu quy mô ({formatUsdMillions(kpiStats.topByValue.importValueUsdM)}, chiếm{' '}
-                      {kpiStats.topByValue.marketSharePct}% với nhóm{' '}
-                      <strong className="text-slate-800">
-                        {kpiStats.topByValue.topCategory.shortName}
-                      </strong>
-                      ), trong khi{' '}
+                      dẫn đầu tuyệt đối (<strong>{formatUsdMillions(kpiStats.topByValue.importValueUsdM)}</strong>, chiếm{' '}
+                      <strong>{kpiStats.topByValue.marketSharePct}%</strong> thị phần XK gốm sứ VN, điểm tiềm năng{' '}
+                      <strong>{kpiStats.topByValue.potentialScore}</strong>), trong khi{' '}
                       <strong className="inline-flex items-center gap-1 text-slate-900">
                         <CountryFlag code={kpiStats.fastestGrowing.country.code} size={13} />
                         {kpiStats.fastestGrowing.country.name}
@@ -846,7 +843,7 @@ export function App() {
                         {kpiStats.fastestGrowing.yoyGrowthPct >= 0 ? '+' : ''}
                         {kpiStats.fastestGrowing.yoyGrowthPct}% YoY
                       </strong>
-                      , Trends {kpiStats.fastestGrowing.avgSearchIndex}/100).
+                      , điểm tiềm năng {kpiStats.fastestGrowing.potentialScore}).
                     </p>
                   </div>
                   <button
