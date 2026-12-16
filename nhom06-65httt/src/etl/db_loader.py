@@ -457,6 +457,113 @@ def load_postgres_database(
                         END
                     );
 
+                -- Enrich fact_market_demand with YoY growth rate & market share pct
+                WITH yearly AS (
+                    SELECT
+                        dt.year,
+                        f.market_key,
+                        f.product_key,
+                        f.trade_flow,
+                        SUM(f.trade_value_usd) AS val_usd
+                    FROM fact_market_demand f
+                    JOIN dim_time dt ON dt.time_key = f.time_key
+                    GROUP BY dt.year, f.market_key, f.product_key, f.trade_flow
+                ),
+                with_lag AS (
+                    SELECT
+                        year, market_key, product_key, trade_flow, val_usd,
+                        LAG(val_usd) OVER (PARTITION BY market_key, product_key, trade_flow ORDER BY year) AS prev_val,
+                        SUM(val_usd) OVER (PARTITION BY year, product_key, trade_flow) AS total_year_val
+                    FROM yearly
+                ),
+                calc AS (
+                    SELECT
+                        year, market_key, product_key, trade_flow,
+                        ROUND((val_usd / NULLIF(total_year_val, 0) * 100.0)::numeric, 2) AS market_share_pct,
+                        CASE
+                            WHEN prev_val IS NOT NULL AND prev_val >= 10000 THEN
+                                ROUND(LEAST(GREATEST(((val_usd - prev_val) / prev_val * 100.0), -100.0), 200.0)::numeric, 2)
+                            ELSE NULL
+                        END AS yoy_growth_rate
+                    FROM with_lag
+                )
+                UPDATE fact_market_demand f
+                SET
+                    market_share_pct = c.market_share_pct,
+                    yoy_growth_rate = c.yoy_growth_rate
+                FROM dim_time dt
+                JOIN calc c ON dt.year = c.year
+                WHERE f.time_key = dt.time_key
+                  AND f.market_key = c.market_key
+                  AND f.product_key = c.product_key
+                  AND f.trade_flow = c.trade_flow;
+
+                -- Enrich fact_market_demand with Google Trends interest score & keyword breakout pct
+                WITH st_ccy AS (
+                    SELECT
+                        country_id,
+                        category_id,
+                        EXTRACT(YEAR FROM week_start_date)::INT AS year,
+                        ROUND(AVG(interest_score))::INT AS avg_score
+                    FROM search_trends
+                    GROUP BY country_id, category_id, EXTRACT(YEAR FROM week_start_date)::INT
+                ),
+                st_cc AS (
+                    SELECT
+                        country_id,
+                        category_id,
+                        ROUND(AVG(interest_score))::INT AS avg_score
+                    FROM search_trends
+                    GROUP BY country_id, category_id
+                ),
+                st_c AS (
+                    SELECT
+                        country_id,
+                        ROUND(AVG(interest_score))::INT AS avg_score
+                    FROM search_trends
+                    GROUP BY country_id
+                ),
+                tk_cc AS (
+                    SELECT
+                        country_id,
+                        category_id,
+                        ROUND(AVG(growth_pct)::numeric, 2) AS avg_breakout
+                    FROM trending_keywords
+                    GROUP BY country_id, category_id
+                ),
+                tk_c AS (
+                    SELECT
+                        country_id,
+                        ROUND(AVG(growth_pct)::numeric, 2) AS avg_breakout
+                    FROM trending_keywords
+                    GROUP BY country_id
+                ),
+                enriched AS (
+                    SELECT
+                        f.fact_demand_id,
+                        COALESCE(st_ccy.avg_score, st_cc.avg_score, st_c.avg_score) AS search_interest_score,
+                        COALESCE(tk_cc.avg_breakout, tk_c.avg_breakout) AS keyword_breakout_pct
+                    FROM fact_market_demand f
+                    JOIN dim_time dt ON dt.time_key = f.time_key
+                    JOIN dim_market dm ON dm.market_key = f.market_key
+                    JOIN dim_product dp ON dp.product_key = f.product_key
+                    LEFT JOIN st_ccy ON st_ccy.country_id = dm.source_country_id
+                                    AND st_ccy.category_id = dp.source_product_id
+                                    AND st_ccy.year = dt.year
+                    LEFT JOIN st_cc  ON st_cc.country_id = dm.source_country_id
+                                    AND st_cc.category_id = dp.source_product_id
+                    LEFT JOIN st_c   ON st_c.country_id = dm.source_country_id
+                    LEFT JOIN tk_cc  ON tk_cc.country_id = dm.source_country_id
+                                    AND tk_cc.category_id = dp.source_product_id
+                    LEFT JOIN tk_c   ON tk_c.country_id = dm.source_country_id
+                )
+                UPDATE fact_market_demand f
+                SET
+                    search_interest_score = e.search_interest_score,
+                    keyword_breakout_pct = e.keyword_breakout_pct
+                FROM enriched e
+                WHERE f.fact_demand_id = e.fact_demand_id;
+
                 INSERT INTO dim_time (full_date, year, quarter, month, week_of_year, period_label)
                 SELECT DISTINCT
                     COALESCE(pr.review_date, CURRENT_DATE),
