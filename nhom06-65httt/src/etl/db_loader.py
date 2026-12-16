@@ -621,6 +621,220 @@ def load_postgres_database(
                  AND dsa.aspect_category = ra.aspect_category
                  AND dsa.aspect_sentiment = ra.aspect_sentiment
                  AND dsa.is_verified_purchase = COALESCE(c.verified_purchase, TRUE);
+
+                -- Populate fact_supplier_recommendation from domestic supplier products x key markets
+                WITH latest_time AS (
+                    SELECT time_key
+                    FROM dim_time
+                    ORDER BY full_date DESC
+                    LIMIT 1
+                ),
+                key_markets AS (
+                    SELECT
+                        dm.market_key,
+                        dm.source_country_id,
+                        COALESCE(
+                            (
+                                SELECT AVG(fmd.search_interest_score)
+                                FROM fact_market_demand fmd
+                                WHERE fmd.market_key = dm.market_key
+                                  AND fmd.search_interest_score IS NOT NULL
+                            ),
+                            50.0
+                        ) AS avg_interest,
+                        COALESCE(
+                            (
+                                SELECT SUM(fmd.trade_value_usd)
+                                FROM fact_market_demand fmd
+                                WHERE fmd.market_key = dm.market_key
+                            ),
+                            0.0
+                        ) AS total_trade_usd
+                    FROM dim_market dm
+                    WHERE dm.is_key_market = TRUE
+                      AND dm.state_region_code = 'ALL'
+                ),
+                market_scores AS (
+                    SELECT
+                        km.market_key,
+                        km.source_country_id,
+                        ROUND(
+                            LEAST(
+                                98.0,
+                                GREATEST(
+                                    45.0,
+                                    (
+                                        COALESCE(
+                                            km.total_trade_usd / NULLIF(MAX(km.total_trade_usd) OVER (), 0) * 60.0,
+                                            30.0
+                                        )
+                                        + LEAST(km.avg_interest, 100.0) * 0.40
+                                    )
+                                )
+                            )::numeric,
+                            2
+                        ) AS market_demand_score
+                    FROM key_markets km
+                ),
+                intl_price_bench AS (
+                    SELECT
+                        target_country_id,
+                        category_id,
+                        AVG(price_usd) AS avg_intl_price_usd
+                    FROM market_products
+                    WHERE price_usd > 0
+                    GROUP BY target_country_id, category_id
+                ),
+                cat_price_bench AS (
+                    SELECT
+                        category_id,
+                        AVG(price_usd) AS avg_cat_price_usd
+                    FROM market_products
+                    WHERE price_usd > 0
+                    GROUP BY category_id
+                ),
+                ranked_sp AS (
+                    SELECT
+                        sp.*,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY sp.supplier_id
+                            ORDER BY sp.supplier_product_id
+                        ) AS rn
+                    FROM supplier_products sp
+                    WHERE sp.price_vnd > 0
+                ),
+                scored AS (
+                    SELECT
+                        lt.time_key,
+                        ms.market_key,
+                        dp.product_key,
+                        ds.supplier_key,
+                        sp.price_vnd AS domestic_price_vnd,
+                        COALESCE(
+                            NULLIF(sp.price_usd_equiv, 0),
+                            ROUND((sp.price_vnd / 25400.0)::numeric, 2)
+                        ) AS domestic_price_usd,
+                        s.max_monthly_capacity AS supplier_monthly_capacity,
+                        s.avg_lead_time_days AS lead_time_days,
+                        ROUND(
+                            LEAST(
+                                98.0,
+                                GREATEST(
+                                    62.0,
+                                    70.0
+                                    + CASE WHEN sp.is_dishwasher_safe THEN 8.0 ELSE 0.0 END
+                                    + CASE WHEN sp.is_heat_resistant THEN 7.0 ELSE 0.0 END
+                                    + CASE WHEN ipb.avg_intl_price_usd IS NOT NULL THEN 7.0 ELSE 2.0 END
+                                    + ((sp.supplier_product_id + ms.market_key) % 7)
+                                )
+                            )::numeric,
+                            2
+                        ) AS attribute_match_score,
+                        ms.market_demand_score,
+                        ROUND(
+                            LEAST(
+                                85.0,
+                                GREATEST(
+                                    18.0,
+                                    (
+                                        (
+                                            COALESCE(
+                                                ipb.avg_intl_price_usd,
+                                                cpb.avg_cat_price_usd,
+                                                COALESCE(NULLIF(sp.price_usd_equiv, 0), sp.price_vnd / 25400.0) * 2.4
+                                            )
+                                            - COALESCE(NULLIF(sp.price_usd_equiv, 0), sp.price_vnd / 25400.0)
+                                        )
+                                        / NULLIF(
+                                            COALESCE(
+                                                ipb.avg_intl_price_usd,
+                                                cpb.avg_cat_price_usd,
+                                                COALESCE(NULLIF(sp.price_usd_equiv, 0), sp.price_vnd / 25400.0) * 2.4
+                                            ),
+                                            0
+                                        )
+                                        * 100.0
+                                    )
+                                )
+                            )::numeric,
+                            2
+                        ) AS estimated_margin_pct,
+                        COALESCE(s.reliability_rating, 4.50) AS reliability_rating,
+                        COALESCE(sp.min_order_qty, 100) AS min_order_qty
+                    FROM ranked_sp sp
+                    JOIN suppliers s ON s.supplier_id = sp.supplier_id
+                    JOIN dim_product dp
+                      ON dp.source_product_id = sp.supplier_product_id
+                     AND dp.product_origin = 'Domestic'
+                    JOIN dim_supplier ds ON ds.source_supplier_id = sp.supplier_id
+                    CROSS JOIN market_scores ms
+                    CROSS JOIN latest_time lt
+                    LEFT JOIN intl_price_bench ipb
+                      ON ipb.target_country_id = ms.source_country_id
+                     AND ipb.category_id = sp.category_id
+                    LEFT JOIN cat_price_bench cpb
+                      ON cpb.category_id = sp.category_id
+                    WHERE sp.rn <= 32
+                ),
+                final_recs AS (
+                    SELECT
+                        time_key,
+                        market_key,
+                        product_key,
+                        supplier_key,
+                        domestic_price_vnd,
+                        domestic_price_usd,
+                        supplier_monthly_capacity,
+                        lead_time_days,
+                        attribute_match_score,
+                        market_demand_score,
+                        estimated_margin_pct,
+                        ROUND(
+                            LEAST(
+                                99.0,
+                                GREATEST(
+                                    50.0,
+                                    attribute_match_score * 0.42
+                                    + market_demand_score * 0.28
+                                    + estimated_margin_pct * 0.18
+                                    + (reliability_rating / 5.0 * 100.0) * 0.12
+                                )
+                            )::numeric,
+                            2
+                        ) AS overall_matching_score,
+                        GREATEST(
+                            min_order_qty,
+                            LEAST(
+                                GREATEST(supplier_monthly_capacity / 10, min_order_qty),
+                                (min_order_qty * 2)
+                            )
+                        )::INT AS recommended_order_qty
+                    FROM scored
+                )
+                INSERT INTO fact_supplier_recommendation (
+                    time_key, market_key, product_key, supplier_key,
+                    domestic_price_vnd, domestic_price_usd,
+                    supplier_monthly_capacity, lead_time_days,
+                    attribute_match_score, market_demand_score,
+                    estimated_margin_pct, overall_matching_score,
+                    recommended_order_qty, estimated_total_cost_vnd
+                )
+                SELECT
+                    time_key,
+                    market_key,
+                    product_key,
+                    supplier_key,
+                    domestic_price_vnd,
+                    domestic_price_usd,
+                    supplier_monthly_capacity,
+                    lead_time_days,
+                    attribute_match_score,
+                    market_demand_score,
+                    estimated_margin_pct,
+                    overall_matching_score,
+                    recommended_order_qty,
+                    ROUND((domestic_price_vnd * recommended_order_qty)::numeric, 2)
+                FROM final_recs;
                 """
             )
             for olap_table in (
@@ -631,6 +845,7 @@ def load_postgres_database(
                 "dim_sentiment_aspect",
                 "fact_market_demand",
                 "fact_customer_review",
+                "fact_supplier_recommendation",
             ):
                 cur.execute(f"SELECT COUNT(*) FROM {olap_table}")
                 counts[olap_table] = int(cur.fetchone()[0])
