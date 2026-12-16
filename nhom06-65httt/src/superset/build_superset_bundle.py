@@ -109,7 +109,7 @@ DATASETS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ),
     (
         "vw_superset_d4_supplier_recommendation",
-        "D4 - San pham, NCC & De xuat dat hang",
+        "D4 - San pham Noi dia & Nha cung cap",
         [
             ("year", "INTEGER"),
             ("quarter", "INTEGER"),
@@ -436,15 +436,14 @@ def build_bundle(out_zip: Path) -> None:
                 },
             ),
             (
-                "d4_qty_by_country_bar",
-                "Sản lượng Đề xuất Đặt hàng theo Thị trường Đích",
+                "d4_price_by_category_bar",
+                "Mặt bằng Giá Nhập Nội địa (USD) Theo Dòng Sản phẩm & Nhà cung cấp",
                 "echarts_timeseries_bar",
                 "vw_superset_d4_supplier_recommendation",
                 {
-                    "x_axis": "country_name",
+                    "x_axis": "category_name_vi",
                     "groupby": ["supplier_name"],
-                    "metrics": [_simple_metric("recommended_order_qty", "SUM", "SL Đề xuất")],
-                    "stack": "Stack",
+                    "metrics": [_simple_metric("domestic_price_usd", "AVG", "Giá Nhập TB (USD)")],
                     "show_legend": True,
                     "rich_tooltip": True,
                     "color_scheme": "supersetColors",
@@ -452,17 +451,18 @@ def build_bundle(out_zip: Path) -> None:
             ),
             (
                 "d4_supplier_matching_table",
-                "Bảng Đối chiếu Nhà cung cấp & Đề xuất Đặt hàng Xuất khẩu",
+                "Bảng Đối chiếu Sản phẩm Nội địa, Năng lực Xưởng & Độ Khớp Thị trường",
                 "table",
                 "vw_superset_d4_supplier_recommendation",
                 {
                     "query_mode": "aggregate",
                     "groupby": ["country_name", "supplier_name", "category_name_vi", "product_name"],
                     "metrics": [
-                        _simple_metric("overall_matching_score", "AVG", "Điểm Khớp"),
+                        _simple_metric("overall_matching_score", "AVG", "Điểm Khớp (%)"),
                         _simple_metric("estimated_margin_pct", "AVG", "Biên LN (%)"),
-                        _simple_metric("recommended_order_qty", "SUM", "SL Đề xuất"),
                         _simple_metric("domestic_price_usd", "AVG", "Giá Nhập (USD)"),
+                        _simple_metric("avg_lead_time_days", "AVG", "Giao hàng (Ngày)"),
+                        _simple_metric("supplier_monthly_capacity", "MAX", "Công suất (SP/Tháng)"),
                     ],
                     "row_limit": 50,
                     "order_desc": True,
@@ -531,13 +531,13 @@ def build_bundle(out_zip: Path) -> None:
             ),
             (
                 "d4_ncc_va_de_xuat_dat_hang",
-                "KilnScope D4 - Nhà cung cấp & Đề xuất Đặt hàng",
+                "KilnScope D4 - Sản phẩm Nội địa & Nhà cung cấp",
                 [
                     ("d4_kpi_avg_match", 4, 38),
                     ("d4_margin_bar", 8, 38),
                 ],
                 [
-                    ("d4_qty_by_country_bar", 6, 48),
+                    ("d4_price_by_category_bar", 6, 48),
                     ("d4_supplier_matching_table", 6, 48),
                 ],
             ),

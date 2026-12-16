@@ -289,7 +289,7 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
         ),
         (
             "d1_market_share_donut",
-            "Cơ cấu Thị phần Top 8 Quốc gia (Donut)",
+            "Cơ cấu Thị phần Top 8 Quốc gia",
             "pie",
             "vw_superset_d1_market_overview",
             {
@@ -416,7 +416,7 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
         ),
         (
             "d2_color_pie",
-            "Cơ cấu Màu sắc Gốm sứ Ưa chuộng (Donut)",
+            "Cơ cấu Màu sắc Gốm sứ Ưa chuộng",
             "pie",
             "vw_superset_d2_taste_analysis",
             {
@@ -449,7 +449,7 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
         ),
         (
             "d2_material_pie",
-            "Cơ cấu Chất liệu Gốm sứ (Donut)",
+            "Cơ cấu Chất liệu Gốm sứ",
             "pie",
             "vw_superset_d2_taste_analysis",
             {
@@ -691,14 +691,14 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
             },
         ),
         (
-            "d4_kpi_total_rec_qty",
-            "Tổng Sản lượng Đề xuất Đặt hàng",
+            "d4_kpi_avg_lead_time",
+            "Thời gian Giao hàng TB (Ngày)",
             "big_number_total",
             "vw_superset_d4_supplier_recommendation",
             {
-                "metric": _simple_metric("recommended_order_qty", "SUM", "Tổng SL Đề xuất"),
-                "subheader": "Đơn vị sản phẩm cho kế hoạch xuất khẩu",
-                "y_axis_format": ",.0f",
+                "metric": _simple_metric("avg_lead_time_days", "AVG", "Giao hàng TB (Ngày)"),
+                "subheader": "Cam kết thời gian giao hàng từ xưởng nội địa",
+                "y_axis_format": ",.1f",
                 "header_font_size": 0.4,
                 "subheader_font_size": 0.14,
             },
@@ -721,13 +721,13 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
             },
         ),
         (
-            "d4_supplier_share_donut",
-            "Tỷ trọng Sản lượng Đề xuất Theo Nhà cung cấp (Donut)",
+            "d4_supplier_catalog_donut",
+            "Cơ cấu Danh mục Sản phẩm Nội địa Theo Nhà cung cấp",
             "pie",
             "vw_superset_d4_supplier_recommendation",
             {
                 "groupby": ["supplier_name"],
-                "metric": _simple_metric("recommended_order_qty", "SUM", "SL Đề xuất"),
+                "metric": _simple_metric("product_name", "COUNT_DISTINCT", "Số Mẫu Sản phẩm"),
                 "donut": True,
                 "innerRadius": 55,
                 "outerRadius": 80,
@@ -737,15 +737,14 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
             },
         ),
         (
-            "d4_qty_by_country_bar",
-            "Sản lượng Đề xuất Đặt hàng Theo Thị trường Đích & Nhà cung cấp",
+            "d4_price_by_category_bar",
+            "Mặt bằng Giá Nhập Nội địa (USD) Theo Dòng Sản phẩm & Nhà cung cấp",
             "echarts_timeseries_bar",
             "vw_superset_d4_supplier_recommendation",
             {
-                "x_axis": "country_name",
+                "x_axis": "category_name_vi",
                 "groupby": ["supplier_name"],
-                "metrics": [_simple_metric("recommended_order_qty", "SUM", "SL Đề xuất")],
-                "stack": "Stack",
+                "metrics": [_simple_metric("domestic_price_usd", "AVG", "Giá Nhập TB (USD)")],
                 "show_legend": True,
                 "rich_tooltip": True,
                 "color_scheme": "supersetColors",
@@ -767,17 +766,18 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
         ),
         (
             "d4_supplier_matching_table",
-            "Bảng Đối chiếu Sản phẩm Nội địa, Giá Nhập & Đề xuất Đặt hàng Xuất khẩu",
+            "Bảng Đối chiếu Sản phẩm Nội địa, Năng lực Xưởng & Độ Khớp Thị trường",
             "table",
             "vw_superset_d4_supplier_recommendation",
             {
                 "query_mode": "aggregate",
                 "groupby": ["country_name", "supplier_name", "category_name_vi", "product_name"],
                 "metrics": [
-                    _simple_metric("overall_matching_score", "AVG", "Điểm Khớp"),
+                    _simple_metric("overall_matching_score", "AVG", "Điểm Khớp (%)"),
                     _simple_metric("estimated_margin_pct", "AVG", "Biên LN (%)"),
                     _simple_metric("domestic_price_usd", "AVG", "Giá Nhập (USD)"),
-                    _simple_metric("recommended_order_qty", "SUM", "SL Đề xuất"),
+                    _simple_metric("avg_lead_time_days", "AVG", "Giao hàng (Ngày)"),
+                    _simple_metric("supplier_monthly_capacity", "MAX", "Công suất (SP/Tháng)"),
                 ],
                 "row_limit": 50,
                 "order_desc": True,
@@ -928,23 +928,23 @@ def ensure_dashboards_and_embed(
         ),
         (
             "d4_ncc_va_de_xuat_dat_hang",
-            "KilnScope D4 - Sản phẩm Nội địa, Nhà cung cấp & Đề xuất Đặt hàng",
+            "KilnScope D4 - Sản phẩm Nội địa & Nhà cung cấp",
             [
                 # Row 1: 4 KPI Cards
                 [
                     ("d4_kpi_avg_match", 3, 22),
                     ("d4_kpi_avg_margin", 3, 22),
                     ("d4_kpi_avg_domestic_price", 3, 22),
-                    ("d4_kpi_total_rec_qty", 3, 22),
+                    ("d4_kpi_avg_lead_time", 3, 22),
                 ],
-                # Row 2: Margin & Match Bar (7) + Supplier Share Donut (5)
+                # Row 2: Margin & Match Bar (7) + Supplier Catalog Donut (5)
                 [
                     ("d4_margin_bar", 7, 46),
-                    ("d4_supplier_share_donut", 5, 46),
+                    ("d4_supplier_catalog_donut", 5, 46),
                 ],
-                # Row 3: Order Qty by Country (6) + Match Score by Category (6)
+                # Row 3: Domestic Price by Category (6) + Match Score by Category (6)
                 [
-                    ("d4_qty_by_country_bar", 6, 46),
+                    ("d4_price_by_category_bar", 6, 46),
                     ("d4_category_match_bar", 6, 46),
                 ],
                 # Row 4: Full Supplier Matching Table (12)
