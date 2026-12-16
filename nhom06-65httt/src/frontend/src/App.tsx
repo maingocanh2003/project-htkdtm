@@ -9,6 +9,7 @@ import {
   Filter,
   Globe2,
   HeartHandshake,
+  Layers,
   LayoutDashboard,
   Menu,
   PackageCheck,
@@ -58,6 +59,7 @@ import { TasteDashboard } from './components/TasteDashboard';
 import { CustomerSentimentDashboard } from './components/CustomerSentimentDashboard';
 import { SuppliersProductsDashboard } from './components/SuppliersProductsDashboard';
 import { OrderRecommendationModule } from './components/OrderRecommendationModule';
+import { SupersetEmbedDashboard } from './components/SupersetEmbedDashboard';
 import {
   DomesticSupplier,
   SupplierProduct,
@@ -80,6 +82,13 @@ type NavModuleId =
   | 'dashboard3'
   | 'dashboard4'
   | 'decision';
+
+const DASHBOARD_TO_SUPERSET_KEY: Partial<Record<NavModuleId, 'd1' | 'd2' | 'd3' | 'd4'>> = {
+  dashboard1: 'd1',
+  dashboard2: 'd2',
+  dashboard3: 'd3',
+  dashboard4: 'd4',
+};
 
 const NAV_ITEMS: {
   id: NavModuleId;
@@ -133,6 +142,7 @@ const NAV_ITEMS: {
 
 export function App() {
   const [activeNav, setActiveNav] = useState<NavModuleId>('dashboard1');
+  const [dashboardViewMode, setDashboardViewMode] = useState<'superset' | 'react'>('superset');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [schemaModalOpen, setSchemaModalOpen] = useState(false);
 
@@ -602,11 +612,39 @@ export function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {DASHBOARD_TO_SUPERSET_KEY[activeNav] && (
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setDashboardViewMode('superset')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition ${
+                      dashboardViewMode === 'superset'
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    Apache Superset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDashboardViewMode('react')}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition ${
+                      dashboardViewMode === 'react'
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <LayoutDashboard className="h-3.5 w-3.5" />
+                    Chi tiết React
+                  </button>
+                </div>
+              )}
               <span className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 sm:inline-flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                PostgreSQL `ceramic_bi_db` • UN Comtrade • ITC • Google Trends
+                PostgreSQL `ceramic_bi_db`
               </span>
-              {activeNav === 'dashboard1' && (
+              {activeNav === 'dashboard1' && dashboardViewMode === 'react' && (
                 <button
                   type="button"
                   onClick={handleExportCsv}
@@ -648,6 +686,11 @@ export function App() {
                 Thử kết nối lại
               </button>
             </div>
+          ) : DASHBOARD_TO_SUPERSET_KEY[activeNav] && dashboardViewMode === 'superset' ? (
+            <SupersetEmbedDashboard
+              key={DASHBOARD_TO_SUPERSET_KEY[activeNav]}
+              dashboardKey={DASHBOARD_TO_SUPERSET_KEY[activeNav]!}
+            />
           ) : activeNav === 'dashboard1' ? (
             <>
               {/* Compact Single-Row Filter Bar */}

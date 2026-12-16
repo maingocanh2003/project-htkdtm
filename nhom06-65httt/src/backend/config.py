@@ -50,6 +50,9 @@ class BackendConfig:
     db_schema: str = "public"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
+    superset_url: str = "http://localhost:8088"
+    superset_username: str = "admin"
+    superset_password: str = "admin"
     cors_origins: tuple[str, ...] = (
         "http://localhost:5173",
         "http://127.0.0.1:5173",
@@ -81,5 +84,8 @@ class BackendConfig:
             db_schema=os.getenv("DB_SCHEMA", "public"),
             api_host=os.getenv("API_HOST", "0.0.0.0"),
             api_port=int(os.getenv("API_PORT", "8000")),
+            superset_url=os.getenv("SUPERSET_URL", "http://localhost:8088"),
+            superset_username=os.getenv("SUPERSET_USERNAME", "admin"),
+            superset_password=os.getenv("SUPERSET_PASSWORD", "admin"),
             cors_origins=origins,
         )

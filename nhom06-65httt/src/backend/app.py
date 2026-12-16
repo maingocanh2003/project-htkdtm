@@ -21,6 +21,7 @@ from .schemas import (
     SupplierProductSchema,
 )
 from .services import BackendService
+from .superset_client import SupersetClient
 
 
 def create_app(service: BackendService | None = None) -> FastAPI:
@@ -46,6 +47,7 @@ def create_app(service: BackendService | None = None) -> FastAPI:
     )
 
     app.state.backend_service = svc
+    superset_client = SupersetClient(cfg)
 
     @app.get("/api/health", tags=["System & Database"])
     def health_check() -> dict[str, Any]:
@@ -229,6 +231,36 @@ def create_app(service: BackendService | None = None) -> FastAPI:
                 status_code=400, detail="Ke hoach dat hang phai co it nhat 1 san pham."
             )
         return svc.save_order_recommendations(req)
+
+    @app.get("/api/superset/dashboards", tags=["Apache Superset Embedded BI"])
+    def get_superset_dashboards() -> dict[str, Any]:
+        """Kiem tra trang thai Apache Superset va tra ve danh sach 4 Dashboard BI kem embeddedId."""
+        return superset_client.get_dashboards_status()
+
+    @app.post("/api/superset/provision", tags=["Apache Superset Embedded BI"])
+    def provision_superset_dashboards() -> dict[str, Any]:
+        """Tu dong import goi 4 Dashboard BI vao Apache Superset va bat che do nhung (Embedded)."""
+        try:
+            return superset_client.provision_dashboards()
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Khong the nap Dashboard vao Apache Superset ({superset_client.base_url}): {exc}",
+            ) from exc
+
+    @app.post("/api/superset/guest-token", tags=["Apache Superset Embedded BI"])
+    def create_superset_guest_token(payload: dict[str, Any]) -> dict[str, Any]:
+        """Cap Guest Token (JWT) de nhung truc tiep Dashboard Apache Superset vao React Frontend."""
+        embedded_id = str(payload.get("embeddedId") or "").strip()
+        if not embedded_id:
+            raise HTTPException(status_code=400, detail="Thieu embeddedId cua Dashboard Superset.")
+        try:
+            return superset_client.create_guest_token(embedded_id)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Khong the tao Guest Token tu Apache Superset: {exc}",
+            ) from exc
 
     return app
 

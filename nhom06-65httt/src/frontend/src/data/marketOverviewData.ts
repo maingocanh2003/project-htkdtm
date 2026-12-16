@@ -58,6 +58,7 @@ export interface CountrySummaryRow {
   prevImportValueUsdM: number;
   yoyGrowthPct: number;
   cagr2125Pct: number;
+  cagr1923Pct: number;
   importVolumeTons: number;
   marketSharePct: number;
   avgSearchIndex: number;
@@ -221,6 +222,7 @@ export function computeCountrySummaries(params: {
       prevImportValueUsdM: Number(prevYearVal.toFixed(1)),
       yoyGrowthPct: Number(yoyGrowthPct.toFixed(1)),
       cagr2125Pct: Number(cagr2125Pct.toFixed(1)),
+      cagr1923Pct: Number(cagr2125Pct.toFixed(1)),
       importVolumeTons,
       marketSharePct: Number(marketSharePct.toFixed(1)),
       avgSearchIndex: Math.round(avgSearchIndex),
