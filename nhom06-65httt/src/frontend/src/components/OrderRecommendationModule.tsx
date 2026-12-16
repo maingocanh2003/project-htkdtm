@@ -283,7 +283,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         })),
       });
       setSaveSuccessMsg(
-        `Đã lưu ${activePlan.length} đề xuất đặt hàng (${targetCountryMeta?.name ?? targetCountry} - ${quarter}) vào bảng order_recommendations trong PostgreSQL!`
+        `Đã lưu ${activePlan.length} đề xuất đặt hàng (${targetCountryMeta?.name ?? targetCountry} - ${quarter}) vào hệ thống!`
       );
     } finally {
       setSavingToDb(false);
@@ -390,7 +390,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
                 className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
               >
                 <Database className="h-3.5 w-3.5" />
-                {savingToDb ? 'Đang lưu PostgreSQL...' : 'Lưu Kế Hoạch (PostgreSQL)'}
+                {savingToDb ? 'Đang lưu...' : 'Lưu Kế Hoạch'}
               </button>
             )}
             <button
@@ -416,7 +416,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         <KpiCard
           title="Tổng số lượng đề xuất"
           value={`${planTotals.totalUnits.toLocaleString('en-US')} SP`}
-          subtitle={`Gồm ${activePlan.length} mã sản phẩm từ CSDL PostgreSQL`}
+          subtitle={`Gồm ${activePlan.length} mã sản phẩm nội địa`}
           icon={<PackageCheck className="h-4.5 w-4.5" />}
         />
 
@@ -450,7 +450,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
           <div className="flex items-start gap-2.5 text-xs leading-relaxed text-slate-600 sm:items-center">
             <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-200/80 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
               <Sparkles className="h-3 w-3" />
-              Đề xuất trọng tâm (PostgreSQL)
+              Đề xuất trọng tâm
             </span>
             <p className="tabular-nums">
               Cho kế hoạch xuất khẩu sang{' '}
@@ -507,7 +507,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             Cần kiểm soát đóng gói chống sứt mẻ viền
           </p>
           <p className="mt-1 leading-relaxed text-slate-500 tabular-nums">
-            Phản hồi khách hàng tại {targetCountryMeta?.name ?? targetCountry} trong PostgreSQL:{' '}
+            Phản hồi khách hàng tại {targetCountryMeta?.name ?? targetCountry}:{' '}
             <strong className="text-emerald-700">
               {countrySentiment?.positivePct ?? 0}% Tích cực
             </strong>{' '}
@@ -651,7 +651,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900 sm:text-base">
-                Lịch sử Kế hoạch Đặt hàng Đã lưu trong PostgreSQL (`order_recommendations` — {savedRecommendations.length})
+                Lịch sử Kế hoạch Đặt hàng Đã lưu ({savedRecommendations.length})
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
                 Các đề xuất đã được phê duyệt và lưu trực tiếp vào bảng `order_recommendations` &amp; `fact_supplier_recommendation`
