@@ -216,3 +216,45 @@ export async function analyzeReviewLiveApi(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export interface SupersetDashboardItem {
+  key: 'd1' | 'd2' | 'd3' | 'd4' | string;
+  id: number | null;
+  slug: string;
+  shortTag: string;
+  title: string;
+  description: string;
+  embeddedId: string | null;
+  directUrl: string;
+  ready: boolean;
+}
+
+export interface SupersetDashboardsStatus {
+  available: boolean;
+  provisioned: boolean;
+  supersetUrl: string;
+  message: string;
+  dashboards: SupersetDashboardItem[];
+}
+
+export async function fetchSupersetDashboards(): Promise<SupersetDashboardsStatus> {
+  return requestJson<SupersetDashboardsStatus>('/api/superset/dashboards');
+}
+
+export async function provisionSupersetDashboardsApi(): Promise<SupersetDashboardsStatus> {
+  return requestJson<SupersetDashboardsStatus>('/api/superset/provision', {
+    method: 'POST',
+  });
+}
+
+export async function fetchSupersetGuestToken(
+  embeddedId: string
+): Promise<{ token: string; embeddedId: string; supersetUrl: string }> {
+  return requestJson<{ token: string; embeddedId: string; supersetUrl: string }>(
+    '/api/superset/guest-token',
+    {
+      method: 'POST',
+      body: JSON.stringify({ embeddedId }),
+    }
+  );
+}
