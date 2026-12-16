@@ -55,6 +55,7 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
 }) => {
   const [targetCountry, setTargetCountry] = useState<string>(initialCountry);
   const [budgetUsd, setBudgetUsd] = useState<number>(60000);
+  const [budgetInput, setBudgetInput] = useState<string>('60000');
   const [quarter, setQuarter] = useState<Exclude<QuarterFilter, 'all'>>('Q4');
   const [strategy, setStrategy] = useState<StrategyMode>('balanced');
 
@@ -94,27 +95,29 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
         const sup = suppliers.find((s) => s.id === p.supplierId);
         const marketFit = p.marketFitByCountry[targetCountry] ?? 0;
         const sentimentScore = countrySentiment ? countrySentiment.positivePct : 0;
-        const marginPct = ((p.exportRefPriceUsd - p.importCostUsd) / p.exportRefPriceUsd) * 100;
+        const marketPriceMultiplier = 0.85 + 0.3 * (marketFit / 100);
+        const effectiveExportPrice = Number((p.exportRefPriceUsd * marketPriceMultiplier).toFixed(2));
+        const marginPct = ((effectiveExportPrice - p.importCostUsd) / effectiveExportPrice) * 100;
         const speedScore = Math.max(40, 100 - (p.leadTimeDays - 10) * 2.5);
         const reliability = sup?.reliabilityScore ?? 0;
 
         let compositeScore = 0;
         if (strategy === 'balanced') {
           compositeScore =
-            marketFit * 0.42 + marginPct * 0.65 * 0.25 + sentimentScore * 0.18 + reliability * 0.15;
+            marketFit * 0.48 + marginPct * 0.65 * 0.22 + sentimentScore * 0.15 + reliability * 0.15;
         } else if (strategy === 'margin') {
           compositeScore = marginPct * 1.15 * 0.45 + marketFit * 0.35 + reliability * 0.2;
         } else if (strategy === 'fast') {
           compositeScore = speedScore * 0.45 + marketFit * 0.35 + reliability * 0.2;
         } else {
-          compositeScore = marketFit * 0.6 + sentimentScore * 0.25 + reliability * 0.15;
+          compositeScore = marketFit * 0.65 + sentimentScore * 0.2 + reliability * 0.15;
         }
 
         const score = Math.min(99, Math.round(compositeScore));
         const category = categories.find((c) => c.id === p.categoryId);
 
         return {
-          product: p,
+          product: { ...p, exportRefPriceUsd: effectiveExportPrice },
           supplier: sup,
           category,
           marketFit,
@@ -334,20 +337,32 @@ export const OrderRecommendationModule: React.FC<OrderRecommendationModuleProps>
             </div>
 
             {/* Budget */}
-            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums">
+            <div className="inline-flex h-8.5 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs tabular-nums focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
               <DollarSign className="h-3.5 w-3.5 text-slate-400" />
               <span className="font-medium text-slate-500">Ngân sách:</span>
-              <select
-                value={budgetUsd}
-                onChange={(e) => setBudgetUsd(Number(e.target.value))}
-                className="bg-transparent font-semibold text-slate-900 focus:outline-hidden"
-              >
-                <option value={25000}>$25,000</option>
-                <option value={45000}>$45,000</option>
-                <option value={60000}>$60,000</option>
-                <option value={100000}>$100,000</option>
-                <option value={150000}>$150,000</option>
-              </select>
+              <input
+                type="number"
+                min={1000}
+                step={1000}
+                value={budgetInput}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setBudgetInput(raw);
+                  const parsed = Number(raw);
+                  if (Number.isFinite(parsed) && parsed > 0) {
+                    setBudgetUsd(parsed);
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = Number(budgetInput);
+                  const safe = Number.isFinite(parsed) && parsed >= 1000 ? Math.round(parsed) : 1000;
+                  setBudgetUsd(safe);
+                  setBudgetInput(String(safe));
+                }}
+                aria-label="Ngân sách dự kiến (USD)"
+                className="w-24 bg-transparent font-semibold text-slate-900 focus:outline-hidden"
+              />
+              <span className="text-[11px] font-medium text-slate-400">USD</span>
             </div>
 
             {/* Strategy */}

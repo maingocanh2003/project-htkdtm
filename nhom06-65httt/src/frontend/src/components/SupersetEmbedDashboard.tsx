@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { embedDashboard } from '@superset-ui/embedded-sdk';
 import {
   AlertCircle,
-  CheckCircle2,
   ExternalLink,
   Layers,
   Maximize2,
@@ -154,25 +153,15 @@ export const SupersetEmbedDashboard: React.FC<SupersetEmbedDashboardProps> = ({
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
             <Layers className="h-4 w-4" />
           </span>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-slate-900">
-                {activeDashboard?.title ?? `Apache Superset (${dashboardKey.toUpperCase()})`}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-900">
+              {activeDashboard?.title ?? `Apache Superset (${dashboardKey.toUpperCase()})`}
+            </span>
+            {(!status?.available || !activeDashboard?.ready) && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                <AlertCircle className="h-3 w-3" />
+                {status?.available ? 'Chưa nạp Dashboard' : 'Superset chưa kết nối (8088)'}
               </span>
-              {status?.available && activeDashboard?.ready ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Apache Superset Embedded • PostgreSQL
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                  <AlertCircle className="h-3 w-3" />
-                  {status?.available ? 'Chưa nạp Dashboard' : 'Superset chưa kết nối (8088)'}
-                </span>
-              )}
-            </div>
-            {activeDashboard?.description && (
-              <p className="text-[11px] text-slate-500">{activeDashboard.description}</p>
             )}
           </div>
         </div>

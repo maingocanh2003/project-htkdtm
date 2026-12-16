@@ -1043,6 +1043,25 @@ class BackendService:
             )
         return out
 
+    def _get_country_category_avg_prices(self) -> dict[tuple[str, str], float]:
+        """Lay gia ban le trung binh (USD) theo tung cap (quoc gia ISO2, nhom san pham)."""
+        sql = """
+            SELECT c.country_code, mp.category_id, AVG(mp.price_usd) AS avg_price
+            FROM market_products mp
+            JOIN countries c ON c.country_id = mp.target_country_id
+            WHERE mp.price_usd > 0
+              AND c.country_code IN ('USA','JPN','DEU','FRA','GBR','KOR','AUS','CAN')
+            GROUP BY c.country_code, mp.category_id
+        """
+        rows = self.db.execute_query(sql)
+        result: dict[tuple[str, str], float] = {}
+        for r in rows:
+            iso2 = ISO3_TO_ISO2.get(str(r["country_code"]), "")
+            slug = DB_CAT_ID_TO_SLUG.get(int(r["category_id"]), "")
+            if iso2 and slug and r.get("avg_price"):
+                result[(iso2, slug)] = round(float(r["avg_price"]), 2)
+        return result
+
     def _compute_product_market_fit(
         self,
         cat_slug: str,
@@ -1052,39 +1071,96 @@ class BackendService:
         style: str,
         import_cost_usd: float,
         taste_profiles: list[CountryTasteProfileSchema],
+        cat_avg_prices: dict[tuple[str, str], float] | None = None,
     ) -> dict[str, int]:
-        """Tinh diem phu hop thi truong (0-100) bang thuat toan doi chieu thuoc tinh san pham voi ho so thi hieu tung nuoc."""
+        """Tinh diem phu hop thi truong (45-97) theo ty trong thi hieu & tam gia thuc te cua tung nuoc."""
+        cat_keywords: dict[str, tuple[str, ...]] = {
+            "tableware": ("ấm", "trà", "tea"),
+            "artisan": ("cốc", "ly", "mug", "cup"),
+            "household": ("bát", "đĩa", "dinnerware"),
+            "decor": ("lọ", "bình", "hoa", "vase", "decor", "trang trí"),
+        }
+        kws = cat_keywords.get(cat_slug, ())
+        price_lookup = cat_avg_prices or {}
+
         fit_map: dict[str, int] = {}
         for tp in taste_profiles:
-            score = 62.0
-            # 1. Doi chieu mau sac
-            for idx, c_item in enumerate(tp.colors):
-                if c_item.name.lower() in color.lower() or color.lower() in c_item.name.lower():
-                    score += max(4.0, 14.0 - idx * 2.5)
-                    break
-            # 2. Doi chieu phong cach
-            for idx, s_item in enumerate(tp.styles):
-                if s_item.name.lower() in style.lower() or style.lower() in s_item.name.lower():
-                    score += max(4.0, 11.0 - idx * 2.5)
-                    break
-            # 3. Doi chieu hinh dang
-            for idx, sh_item in enumerate(tp.shapes):
-                if sh_item.name.lower() in shape.lower() or shape.lower() in sh_item.name.lower():
-                    score += max(2.0, 7.0 - idx * 1.5)
-                    break
-            # 4. Doi chieu chat lieu
-            mat_low = material.lower()
-            if "sứ" in mat_low or "porcelain" in mat_low:
-                score += 6.0
-            elif "gốm" in mat_low or "stoneware" in mat_low:
-                score += 5.5
-            # 5. Doi chieu tam gia nhap so voi gia ban le trung binh tai thi truong
-            est_retail = import_cost_usd * 2.2
-            if tp.avgPriceUsd > 0:
-                price_diff_ratio = abs(est_retail - tp.avgPriceUsd) / max(tp.avgPriceUsd, 10.0)
-                score += max(0.0, 6.0 - price_diff_ratio * 5.0)
+            score = 26.0
 
-            fit_map[tp.countryCode] = min(98, max(65, int(round(score))))
+            # 1. Ty trong nhu cau nhom san pham tai quoc gia (toi da +12, dung can bac 2 de tranh 1 nhom lan at)
+            if tp.topProductTypes:
+                max_cat_share = max((x.sharePct for x in tp.topProductTypes), default=1.0) or 1.0
+                for t_item in tp.topProductTypes:
+                    t_low = t_item.name.lower()
+                    if any(kw in t_low for kw in kws):
+                        score += 12.0 * ((t_item.sharePct / max_cat_share) ** 0.5)
+                        break
+
+            # 2. Doi chieu mau sac theo sharePct thuc te (toi da +18; uu tien mau dac trung cua tung quoc gia)
+            if tp.colors:
+                max_col_share = max((x.sharePct for x in tp.colors), default=1.0) or 1.0
+                col_low = color.lower()
+                for idx, c_item in enumerate(tp.colors):
+                    c_low = c_item.name.lower()
+                    if c_low in col_low or col_low in c_low:
+                        ratio = c_item.sharePct / max_col_share
+                        if c_low == "white":
+                            score += 9.0 * ratio
+                        else:
+                            # Mau sac dac trung (Cobalt Blue, Natural Beige, Red, Celadon Green, Brown, Black...)
+                            score += min(18.0, 14.5 + 3.5 * ratio - idx * 0.7)
+                        break
+
+            # 3. Doi chieu phong cach theo sharePct thuc te (toi da +12)
+            if tp.styles:
+                max_st_share = max((x.sharePct for x in tp.styles), default=1.0) or 1.0
+                st_low = style.lower()
+                for s_item in tp.styles:
+                    s_low = s_item.name.lower()
+                    if s_low in st_low or st_low in s_low:
+                        score += 12.0 * (s_item.sharePct / max_st_share)
+                        break
+
+            # 4. Doi chieu hinh dang theo sharePct (toi da +6)
+            if tp.shapes:
+                max_sh_share = max((x.sharePct for x in tp.shapes), default=1.0) or 1.0
+                sh_low = shape.lower()
+                for sh_item in tp.shapes:
+                    sh_item_low = sh_item.name.lower()
+                    if sh_item_low in sh_low or sh_low in sh_item_low:
+                        score += 6.0 * (sh_item.sharePct / max_sh_share)
+                        break
+
+            # 5. Doi chieu chat lieu theo ty trong thi truong (toi da +8)
+            mat_low = material.lower()
+            mat_matched = False
+            if tp.materials:
+                max_m_share = max((x.sharePct for x in tp.materials), default=1.0) or 1.0
+                for m_item in tp.materials:
+                    m_low = m_item.name.lower()
+                    if (
+                        m_low in mat_low
+                        or mat_low in m_low
+                        or ("porcelain" in m_low and "sứ" in mat_low)
+                        or ("stoneware" in m_low and "gốm" in mat_low)
+                    ):
+                        score += 8.0 * (m_item.sharePct / max_m_share)
+                        mat_matched = True
+                        break
+            if not mat_matched:
+                if "sứ" in mat_low or "porcelain" in mat_low:
+                    score += 5.5
+                elif "gốm" in mat_low or "stoneware" in mat_low:
+                    score += 5.0
+
+            # 6. Doi chieu tam gia ban le uoc tinh voi gia TB cua dung (Quoc gia x Nhom SP) (toi da +18)
+            target_retail = price_lookup.get((tp.countryCode, cat_slug), tp.avgPriceUsd)
+            est_retail = import_cost_usd * 2.15
+            if target_retail > 0:
+                price_diff_ratio = abs(est_retail - target_retail) / max(target_retail, 10.0)
+                score += max(0.0, 18.0 - price_diff_ratio * 16.0)
+
+            fit_map[tp.countryCode] = min(97, max(45, int(round(score))))
         return fit_map
 
     def list_supplier_products(self, limit_per_supplier: int = 20) -> list[SupplierProductSchema]:
@@ -1113,7 +1189,7 @@ class BackendService:
                            PARTITION BY sp.supplier_id, sp.category_id
                            ORDER BY CASE WHEN sp.supplier_product_id > 4947 THEN 0 ELSE 1 END,
                                     CASE
-                                        WHEN sp.product_name ~* '(Amaco|Mayco|Shimpo|Kemper|Xiem|Garrity|Speedball|Lò Nung|Bàn Xoay|Cọ Vẽ|Men |Đất |Khuôn|Dao |Kìm |Bọt biển|Trải nghiệm)'
+                                        WHEN sp.product_name ~* '(Amaco|Mayco|Shimpo|Kemper|Xiem|Garrity|Speedball|BaiTaoHui|Skutt|RELAY|Rơle|Phụ tùng|Lò Nung|Bàn Xoay|Cọ Vẽ|Dụng Cụ|Men |Đất |Khuôn|Dao |Kìm |Bọt biển|Trải nghiệm|chưa nung|phôi gốm|nguyên liệu)'
                                         THEN 1 ELSE 0
                                     END,
                                     CASE WHEN sp.price_usd_equiv BETWEEN 2.0 AND 65.0 THEN 0 ELSE 1 END,
@@ -1123,6 +1199,7 @@ class BackendService:
                 JOIN suppliers s ON s.supplier_id = sp.supplier_id
                 WHERE sp.price_usd_equiv > 0
                   AND sp.price_usd_equiv <= 250
+                  AND sp.product_name !~* '(Amaco|Mayco|Shimpo|Kemper|Xiem|Garrity|Speedball|BaiTaoHui|Skutt|Sio-2|Laguna|RELAY|Rơle|Phụ tùng|Lò Nung|Bàn Xoay|Cọ Vẽ|Dụng Cụ|Đất Sét|Men Gốm|Khuôn|Bọt biển|Trải nghiệm|chưa nung|phôi gốm|nguyên liệu)'
             )
             SELECT * FROM ranked
             WHERE rn <= %s OR supplier_product_id > 4947
@@ -1133,6 +1210,7 @@ class BackendService:
         per_cat_limit = max(3, limit_per_supplier // 4)
         rows = self.db.execute_query(sql, (per_cat_limit,))
         taste_profiles = self.get_taste_profiles()
+        cat_avg_prices = self._get_country_category_avg_prices()
 
         products: list[SupplierProductSchema] = []
         for r in rows:
@@ -1159,6 +1237,7 @@ class BackendService:
                 style=style_str,
                 import_cost_usd=cost_usd,
                 taste_profiles=taste_profiles,
+                cat_avg_prices=cat_avg_prices,
             )
 
             dw_txt = "An toàn máy rửa bát" if r.get("is_dishwasher_safe") else "Rửa tay"
