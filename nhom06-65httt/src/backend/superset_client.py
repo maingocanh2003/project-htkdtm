@@ -36,8 +36,8 @@ DEFAULT_DASHBOARD_SPECS = [
         "key": "d4",
         "slug": "d4_ncc_va_de_xuat_dat_hang",
         "shortTag": "Superset D4",
-        "title": "KilnScope D4 - Nhà cung cấp & Đề xuất Đặt hàng",
-        "description": "So sánh biên lợi nhuận, điểm khớp thị trường và sản lượng đặt hàng đề xuất (vw_superset_d4_supplier_recommendation).",
+        "title": "KilnScope D4 - Sản phẩm Nội địa & Nhà cung cấp",
+        "description": "Cơ cấu danh mục sản phẩm nội địa, mặt bằng giá nhập, thời gian giao hàng, biên lợi nhuận và điểm khớp thị trường (vw_superset_d4_supplier_recommendation).",
     },
 ]
 
