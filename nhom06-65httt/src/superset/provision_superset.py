@@ -517,7 +517,7 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
         # =====================================================================
         (
             "d3_kpi_avg_rating",
-            "Điểm Đánh giá Sao Trung bình",
+            "Điểm Đánh giá Sao Trung bình (AI/NLP)",
             "big_number_total",
             "vw_superset_d3_customer_sentiment",
             {
@@ -788,7 +788,11 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
     ]
 
     existing = _json_request("GET", f"{SUPERSET_URL}/api/v1/chart/?q=(page_size:200)", token=token)
-    by_name = {c["slice_name"]: int(c["id"]) for c in existing.get("result", [])}
+    by_key = {
+        (c["slice_name"], int(c["datasource_id"])): int(c["id"])
+        for c in existing.get("result", [])
+        if c.get("datasource_id") is not None
+    }
 
     charts_map: dict[str, dict[str, Any]] = {}
     for slug, title, viz_type, ds_name, params in chart_specs:
@@ -805,12 +809,14 @@ def ensure_charts(token: str, ds_ids: dict[str, int]) -> dict[str, dict[str, Any
             "datasource_type": "table",
             "params": json.dumps(full_params, ensure_ascii=False),
         }
-        if title in by_name:
-            cid = by_name[title]
+        key = (title, ds_id)
+        if key in by_key:
+            cid = by_key[key]
             _json_request("PUT", f"{SUPERSET_URL}/api/v1/chart/{cid}", payload, token=token)
         else:
             created = _json_request("POST", f"{SUPERSET_URL}/api/v1/chart/", payload, token=token)
             cid = int(created["id"])
+            by_key[key] = cid
         charts_map[slug] = {"id": cid, "title": title}
 
     print(f"Ensured {len(charts_map)} Superset charts.")
